@@ -8,13 +8,15 @@ window.NAV = [
       {
         title: '先搞清方向', children: [
           { title: '学习路线与工具链', path: 'start/roadmap' },
-          { title: 'C 语言与硬件基础', path: 'start/c-hardware' }
+          { title: 'C 语言与硬件基础', path: 'start/c-hardware' },
+          { title: '嵌入式 C 语言必会：位操作、volatile、指针与结构体', path: 'start/c-embedded' }
         ]
       },
       {
         title: '读懂电路', children: [
           { title: '常用元件与电路读图', path: 'circuit/basics' },
-          { title: 'LED 与按键：两个最常用电路', path: 'circuit/led-button' }
+          { title: 'LED 与按键：两个最常用电路', path: 'circuit/led-button' },
+          { title: '电源与稳压：LDO、DC-DC 与去耦', path: 'circuit/power' }
         ]
       }
     ]
@@ -33,7 +35,9 @@ window.NAV = [
         title: '核心外设', children: [
           { title: '定时器与中断', path: 'c51/timer-irq' },
           { title: '串口通信', path: 'c51/uart' },
-          { title: '数码管、矩阵键盘与总线', path: 'c51/display-bus' }
+          { title: '数码管、矩阵键盘与总线', path: 'c51/display-bus' },
+          { title: 'DS18B20 与单总线时序', path: 'c51/onewire' },
+          { title: '软件模拟 I2C 与 AT24C02', path: 'c51/i2c-eeprom' }
         ]
       }
     ]
@@ -45,7 +49,9 @@ window.NAV = [
         title: '芯片与最小系统', children: [
           { title: 'STM32 最小系统与下载电路', path: 'circuit/stm32-min' },
           { title: 'STM32 选型与时钟树', path: 'stm32/clock' },
-          { title: 'GPIO 与 HAL 库', path: 'stm32/gpio-hal' }
+          { title: '启动流程：启动文件、向量表与链接脚本', path: 'stm32/startup' },
+          { title: 'GPIO 与 HAL 库', path: 'stm32/gpio-hal' },
+          { title: '寄存器、标准库与 HAL：怎么选', path: 'stm32/hal-vs-reg' }
         ]
       },
       {
@@ -73,6 +79,19 @@ window.NAV = [
         ]
       },
       {
+        title: '通信协议', children: [
+          { title: '串口帧协议设计与 Modbus RTU', path: 'periph/modbus' },
+          { title: 'RS485 与 CAN 总线', path: 'periph/rs485-can' },
+          { title: '无线通信选型：蓝牙、Wi-Fi、LoRa 与 ESP32', path: 'periph/wireless' }
+        ]
+      },
+      {
+        title: '传感器与显示', children: [
+          { title: '常用传感器速查与接口', path: 'periph/sensors' },
+          { title: '显示器件：LCD1602、OLED 与 TFT', path: 'periph/display' }
+        ]
+      },
+      {
         title: '驱动与低功耗', children: [
           { title: '继电器与电机驱动电路', path: 'circuit/driver' },
           { title: 'RTC、看门狗与低功耗', path: 'periph/rtc-lp' }
@@ -86,13 +105,16 @@ window.NAV = [
       {
         title: '开发与调试', children: [
           { title: 'Keil、VSCode 与 PlatformIO', path: 'tools/ide' },
-          { title: '调试：仿真器、逻辑分析仪与示波器', path: 'tools/debug' }
+          { title: '调试：仿真器、逻辑分析仪与示波器', path: 'tools/debug' },
+          { title: 'HardFault 排查：从栈帧定位出错指令', path: 'tools/hardfault' },
+          { title: '日志与串口打印调试', path: 'tools/log' }
         ]
       },
       {
         title: '工程化', children: [
           { title: '构建：CMake、Makefile 与 Git', path: 'tools/build' },
-          { title: '烧录与 Bootloader', path: 'tools/bootloader' }
+          { title: '烧录与 Bootloader', path: 'tools/bootloader' },
+          { title: '嵌入式单元测试与硬件在环', path: 'tools/test' }
         ]
       }
     ]
@@ -103,7 +125,8 @@ window.NAV = [
       {
         title: '系统结构', children: [
           { title: '裸机架构与状态机', path: 'rtos/baremetal' },
-          { title: 'FreeRTOS：任务、同步与优先级反转', path: 'rtos/freertos' }
+          { title: 'FreeRTOS：任务、同步与优先级反转', path: 'rtos/freertos' },
+          { title: '环形缓冲区与生产者-消费者', path: 'rtos/ringbuffer' }
         ]
       }
     ]
@@ -115,7 +138,9 @@ window.NAV = [
         title: '从零到一', children: [
           { title: '温湿度监测节点', path: 'project/sensor-node' },
           { title: 'OLED 菜单与人机交互', path: 'project/oled-menu' },
-          { title: '电机控制与 PID 小车', path: 'project/motor-pid' }
+          { title: '电机控制与 PID 小车', path: 'project/motor-pid' },
+          { title: '数据采集器：SD 卡、RTC 与掉电保护', path: 'project/data-logger' },
+          { title: '联网节点：ESP32 与 MQTT', path: 'project/mqtt-node' }
         ]
       }
     ]
@@ -126,7 +151,10 @@ window.NAV = [
       {
         title: '底层深入', children: [
           { title: '内存、栈与堆优化', path: 'advanced/memory' },
-          { title: '实时性、EMC 与可靠性', path: 'advanced/reliability' }
+          { title: '实时性、EMC 与可靠性', path: 'advanced/reliability' },
+          { title: '低功耗设计：从电流预算到睡眠策略', path: 'advanced/low-power' },
+          { title: 'PCB 设计入门要点：布局、回流与地', path: 'advanced/pcb' },
+          { title: '嵌入式面试高频题与答题思路', path: 'advanced/interview' }
         ]
       }
     ]
