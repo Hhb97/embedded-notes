@@ -13,39 +13,41 @@
 
 ## 学习地图
 
-九条分类线，对应从入门到落地的完整路径。图中方块可点击跳转。
+八个阶段，从入门到落地的完整路径，**侧边栏和「下一篇」的顺序就是推荐阅读顺序**。
 
 <figure class="fig">
-<svg viewBox="0 0 760 250" class="dg" role="img" aria-label="嵌入式学习地图：从这里开始到 51、STM32、外设、裸机与 RTOS、工具、项目和深入可靠性">
-<a href="#/start/roadmap"><rect class="b1" x="20" y="50" width="130" height="48" rx="9"/><text class="ts" x="85" y="74" text-anchor="middle" dominant-baseline="middle">① 从这里开始</text></a>
-<a href="#/c51/min-system"><rect class="b2" x="178" y="50" width="130" height="48" rx="9"/><text class="ts" x="243" y="74" text-anchor="middle" dominant-baseline="middle">② 51 单片机</text></a>
-<a href="#/stm32/clock"><rect class="b3" x="336" y="50" width="130" height="48" rx="9"/><text class="ts" x="401" y="74" text-anchor="middle" dominant-baseline="middle">③ STM32 基础</text></a>
-<a href="#/periph/adc-dma"><rect class="b5" x="494" y="50" width="130" height="48" rx="9"/><text class="ts" x="559" y="74" text-anchor="middle" dominant-baseline="middle">④ 外设与协议</text></a>
-<a href="#/rtos/baremetal"><rect class="b1" x="630" y="50" width="110" height="48" rx="9"/><text class="ts" x="685" y="74" text-anchor="middle" dominant-baseline="middle">⑤ 系统与 RTOS</text></a>
-<line class="l" x1="150" y1="74" x2="178" y2="74" marker-end="url(#arr)"/>
-<line class="l" x1="308" y1="74" x2="336" y2="74" marker-end="url(#arr)"/>
-<line class="l" x1="466" y1="74" x2="494" y2="74" marker-end="url(#arr)"/>
-<line class="l" x1="624" y1="74" x2="630" y2="74" marker-end="url(#arr)"/>
-<text class="ts" x="380" y="26" text-anchor="middle">概念在 51 上建立，在 STM32 上放大，在项目中验证</text>
-<rect class="bg" x="20" y="130" width="720" height="62" rx="10"/>
-<text class="th" x="380" y="152" text-anchor="middle" dominant-baseline="middle">横切能力：工具链 · 调试仪器 · 构建系统 · Bootloader · 可靠性</text>
-<text class="ts" x="380" y="176" text-anchor="middle" dominant-baseline="middle">它们不属于某一层，而是每一层都要回答的问题</text>
-<rect class="b1" x="35" y="208" width="130" height="34" rx="8"/><text class="ts" x="100" y="225" text-anchor="middle" dominant-baseline="middle">电路与实例</text>
-<rect class="b2" x="220" y="208" width="130" height="34" rx="8"/><text class="ts" x="285" y="225" text-anchor="middle" dominant-baseline="middle">⑥ 工具与调试</text>
-<rect class="b3" x="390" y="208" width="130" height="34" rx="8"/><text class="ts" x="455" y="225" text-anchor="middle" dominant-baseline="middle">⑦ 项目实战</text>
-<rect class="b5" x="560" y="208" width="130" height="34" rx="8"/><text class="ts" x="625" y="225" text-anchor="middle" dominant-baseline="middle">⑧ 深入与可靠性</text>
+<svg viewBox="0 0 760 246" class="dg" role="img" aria-label="嵌入式学习路线：八个阶段依次是入门准备、51 单片机、STM32 基础、外设与接口、工具与调试、裸机与 RTOS、项目实战、深入与可靠性">
+<text class="ts" x="380" y="22" text-anchor="middle">按阶段顺序读：概念在 51 上建立，在 STM32 上放大，在项目中验证</text>
+<a href="#/start/roadmap"><rect class="b1" x="20" y="40" width="162" height="60" rx="10"/><text class="tb" x="101" y="62" text-anchor="middle" dominant-baseline="middle">① 入门准备</text><text class="ts" x="101" y="84" text-anchor="middle" dominant-baseline="middle">路线、C、电路读图</text></a>
+<a href="#/circuit/min-system-51"><rect class="b2" x="206" y="40" width="162" height="60" rx="10"/><text class="tb" x="287" y="62" text-anchor="middle" dominant-baseline="middle">② 51 单片机</text><text class="ts" x="287" y="84" text-anchor="middle" dominant-baseline="middle">时序、中断、串口</text></a>
+<a href="#/circuit/stm32-min"><rect class="b3" x="392" y="40" width="162" height="60" rx="10"/><text class="tb" x="473" y="62" text-anchor="middle" dominant-baseline="middle">③ STM32 基础</text><text class="ts" x="473" y="84" text-anchor="middle" dominant-baseline="middle">时钟、HAL、DMA</text></a>
+<a href="#/periph/adc-dma"><rect class="b5" x="578" y="40" width="162" height="60" rx="10"/><text class="tb" x="659" y="62" text-anchor="middle" dominant-baseline="middle">④ 外设与接口</text><text class="ts" x="659" y="84" text-anchor="middle" dominant-baseline="middle">ADC、总线、驱动</text></a>
+<a href="#/tools/ide"><rect class="b1" x="20" y="148" width="162" height="60" rx="10"/><text class="tb" x="101" y="170" text-anchor="middle" dominant-baseline="middle">⑤ 工具与调试</text><text class="ts" x="101" y="192" text-anchor="middle" dominant-baseline="middle">仪器、构建、烧录</text></a>
+<a href="#/rtos/baremetal"><rect class="b2" x="206" y="148" width="162" height="60" rx="10"/><text class="tb" x="287" y="170" text-anchor="middle" dominant-baseline="middle">⑥ 裸机与 RTOS</text><text class="ts" x="287" y="192" text-anchor="middle" dominant-baseline="middle">状态机、任务、同步</text></a>
+<a href="#/project/sensor-node"><rect class="b3" x="392" y="148" width="162" height="60" rx="10"/><text class="tb" x="473" y="170" text-anchor="middle" dominant-baseline="middle">⑦ 项目实战</text><text class="ts" x="473" y="192" text-anchor="middle" dominant-baseline="middle">三个完整小项目</text></a>
+<a href="#/advanced/memory"><rect class="b5" x="578" y="148" width="162" height="60" rx="10"/><text class="tb" x="659" y="170" text-anchor="middle" dominant-baseline="middle">⑧ 深入与可靠性</text><text class="ts" x="659" y="192" text-anchor="middle" dominant-baseline="middle">内存、实时性、EMC</text></a>
+<line class="l" x1="182" y1="70" x2="206" y2="70" marker-end="url(#arr)"/>
+<line class="l" x1="368" y1="70" x2="392" y2="70" marker-end="url(#arr)"/>
+<line class="l" x1="554" y1="70" x2="578" y2="70" marker-end="url(#arr)"/>
+<line class="l" x1="182" y1="178" x2="206" y2="178" marker-end="url(#arr)"/>
+<line class="l" x1="368" y1="178" x2="392" y2="178" marker-end="url(#arr)"/>
+<line class="l" x1="554" y1="178" x2="578" y2="178" marker-end="url(#arr)"/>
+<line class="l" x1="659" y1="100" x2="659" y2="124"/>
+<line class="l" x1="659" y1="124" x2="101" y2="124"/>
+<line class="l" x1="101" y1="124" x2="101" y2="148" marker-end="url(#arr)"/>
+<text class="ts" x="380" y="234" text-anchor="middle">每个阶段内部也是同一个节奏：先看懂电路，再写程序，最后做自测</text>
 </svg>
-<figcaption>图 1：九条分类线，电路与实例提供可照着画的原理图，其余是能力主线与工程支撑</figcaption>
+<figcaption>图 1：八个阶段的推荐顺序，方块可点击；电路类笔记已按服务的阶段放进对应章节</figcaption>
 </figure>
 
 ## 学习路线
 
 | 你想做什么 | 怎么读 |
 | --- | --- |
-| **第一次接触单片机** | [学习路线](#/start/roadmap) → [C 与硬件基础](#/start/c-hardware) → [51 最小系统](#/c51/min-system) → [GPIO](#/c51/gpio) |
-| **把 51 学扎实** | [定时器与中断](#/c51/timer-irq) → [串口](#/c51/uart) → [数码管与总线](#/c51/display-bus) |
-| **转向 STM32** | [选型与时钟树](#/stm32/clock) → [GPIO 与 HAL](#/stm32/gpio-hal) → [NVIC](#/stm32/nvic) → [定时器](#/stm32/timer) → [USART 与 DMA](#/stm32/usart-dma) |
-| **做完整项目** | [外设与协议](#/periph/i2c-spi) → [工具与调试](#/tools/debug) → [温湿度节点](#/project/sensor-node) → [电机 PID](#/project/motor-pid) |
+| **第一次接触单片机** | [学习路线](#/start/roadmap) → [C 与硬件基础](#/start/c-hardware) → [元件与电路读图](#/circuit/basics) → [LED 与按键电路](#/circuit/led-button) |
+| **把 51 学扎实** | [51 最小系统电路图](#/circuit/min-system-51) → [51 最小系统与时序](#/c51/min-system) → [GPIO](#/c51/gpio) → [定时器与中断](#/c51/timer-irq) → [串口](#/c51/uart) → [数码管与总线](#/c51/display-bus) |
+| **转向 STM32** | [最小系统与下载电路](#/circuit/stm32-min) → [选型与时钟树](#/stm32/clock) → [GPIO 与 HAL](#/stm32/gpio-hal) → [NVIC](#/stm32/nvic) → [定时器](#/stm32/timer) → [USART 与 DMA](#/stm32/usart-dma) |
+| **接传感器、做完整项目** | [ADC](#/periph/adc-dma) → [传感器接口](#/circuit/sensor-interface) → [I2C 与 SPI](#/periph/i2c-spi) → [工具与调试](#/tools/debug) → [温湿度节点](#/project/sensor-node) → [电机 PID](#/project/motor-pid) |
 | **解决现场问题** | [裸机架构](#/rtos/baremetal) → [FreeRTOS](#/rtos/freertos) → [内存与栈](#/advanced/memory) → [实时性与 EMC](#/advanced/reliability) |
 
 > [!TIP] 先做减法
