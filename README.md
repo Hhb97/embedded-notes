@@ -4,12 +4,13 @@
 
 在线地址：https://hhb97.github.io/embedded-notes/
 
-按「先大纲，再详细」组织：**4 个顶部标签 / 8 个分类 / 27 篇笔记**。
+按「先大纲，再详细」组织：**5 个顶部标签 / 9 个分类 / 33 篇笔记**。
 
 ## 目录结构
 
 | 顶部标签 | 分类（篇数） | 解决什么 |
 | --- | --- | --- |
+| **电路与实例** | 电路与实例（6） | 用原理图与数值例子讲清限流、上拉、去耦、驱动与传感器接口 |
 | **入门与 51** | 从这里开始（2）、51 单片机（5） | 建立时序与寄存器直觉，用最小系统、GPIO、定时器、串口做基础训练 |
 | **STM32 基础** | STM32 基础（5）、外设与协议（4） | 时钟树、HAL、NVIC、定时器、DMA、ADC、总线、低功耗与存储 |
 | **系统与工程** | 裸机与 RTOS（2）、工具与调试（4） | 状态机、FreeRTOS、工具链、仪器、构建与 Bootloader |
@@ -24,6 +25,7 @@
 关键页面的 SVG 原理图随明暗主题自动变色，点击可放大。图形由 `tools/pagegen.py` 统一生成骨架，按 CSS 类着色，不写死颜色。
 
 ```bash
+python tools/gen_circuit.py       # 电路与实例（原理图）
 python tools/gen_start_c51.py     # 从这里开始 + 51
 python tools/gen_stm32.py         # STM32 基础
 python tools/gen_periph_rtos.py   # 外设与 RTOS

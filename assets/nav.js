@@ -1,6 +1,25 @@
 // 嵌入式开发笔记目录：以 51 入门、STM32 为主线，按「准备 → 51 → STM32 → 外设 → 系统 → 工程 → 实战 → 深入」组织
 window.NAV = [
   {
+    id: 'circuit', title: '电路与实例', desc: '用电路原理图和数值例子讲清电阻、上拉、去耦、驱动与传感器接口',
+    children: [
+      {
+        title: '读图与基础', children: [
+          { title: '常用元件与电路读图', path: 'circuit/basics' },
+          { title: 'LED 与按键：两个最常用电路', path: 'circuit/led-button' }
+        ]
+      },
+      {
+        title: '实例电路', children: [
+          { title: '51 最小系统电路图', path: 'circuit/min-system-51' },
+          { title: 'STM32 最小系统与下载电路', path: 'circuit/stm32-min' },
+          { title: '继电器与电机驱动电路', path: 'circuit/driver' },
+          { title: '传感器接口与保护电路', path: 'circuit/sensor-interface' }
+        ]
+      }
+    ]
+  },
+  {
     id: 'start', title: '从这里开始', desc: '先建立单片机的最小心智模型：程序怎么跑、C 语言在硬件上意味着什么',
     children: [
       {

@@ -13,7 +13,7 @@
 
 ## 学习地图
 
-八条分类线，对应从入门到落地的完整路径。图中方块可点击跳转。
+九条分类线，对应从入门到落地的完整路径。图中方块可点击跳转。
 
 <figure class="fig">
 <svg viewBox="0 0 760 250" class="dg" role="img" aria-label="嵌入式学习地图：从这里开始到 51、STM32、外设、裸机与 RTOS、工具、项目和深入可靠性">
@@ -30,11 +30,12 @@
 <rect class="bg" x="20" y="130" width="720" height="62" rx="10"/>
 <text class="th" x="380" y="152" text-anchor="middle" dominant-baseline="middle">横切能力：工具链 · 调试仪器 · 构建系统 · Bootloader · 可靠性</text>
 <text class="ts" x="380" y="176" text-anchor="middle" dominant-baseline="middle">它们不属于某一层，而是每一层都要回答的问题</text>
+<rect class="b1" x="35" y="208" width="130" height="34" rx="8"/><text class="ts" x="100" y="225" text-anchor="middle" dominant-baseline="middle">电路与实例</text>
 <rect class="b2" x="220" y="208" width="130" height="34" rx="8"/><text class="ts" x="285" y="225" text-anchor="middle" dominant-baseline="middle">⑥ 工具与调试</text>
 <rect class="b3" x="390" y="208" width="130" height="34" rx="8"/><text class="ts" x="455" y="225" text-anchor="middle" dominant-baseline="middle">⑦ 项目实战</text>
 <rect class="b5" x="560" y="208" width="130" height="34" rx="8"/><text class="ts" x="625" y="225" text-anchor="middle" dominant-baseline="middle">⑧ 深入与可靠性</text>
 </svg>
-<figcaption>图 1：八条分类线，前五条是能力主线，后三条让系统可维护、可交付</figcaption>
+<figcaption>图 1：九条分类线，电路与实例提供可照着画的原理图，其余是能力主线与工程支撑</figcaption>
 </figure>
 
 ## 学习路线

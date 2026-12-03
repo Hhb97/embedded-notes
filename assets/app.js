@@ -48,6 +48,7 @@
   /* ================= 顶部分类 & 侧边栏 ================= */
   // 顶部只放 5 个学习阶段标签，每个标签下挂 2～4 个分类；分类名与 id 见 assets/nav.js
   var TAB_GROUPS = [
+    { title: '电路与实例', ids: ['circuit'] },
     { title: '入门与 51', ids: ['start', 'c51'] },
     { title: 'STM32 基础', ids: ['stm32', 'periph'] },
     { title: '系统与工程', ids: ['rtos', 'tools'] },
