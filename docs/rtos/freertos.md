@@ -1,0 +1,109 @@
+---
+level: 进阶
+tags: [FreeRTOS, 任务, 调度, 队列, 优先级反转]
+summary: FreeRTOS 的任务、调度与同步：优先级怎么定、队列与信号量怎么选，以及优先级反转为什么必须处理。
+---
+
+# FreeRTOS：任务、同步与优先级反转
+
+> [!ABSTRACT] 一句话版本
+> - 任务是独立的执行流，调度器按优先级决定谁运行；高优先级任务就绪时会抢占低优先级。
+> - 队列传数据、信号量传事件、互斥量保护共享资源；三者不可混用。
+> - 优先级反转是高任务等低任务、低任务又被中任务抢占；互斥量的优先级继承是常见解法。
+
+## 一、任务与栈
+
+每个任务有自己的栈，创建时指定栈深度（单位通常是 word）。栈太小会溢出，表现是随机复位或 HardFault。
+
+```c
+xTaskCreate(sensor_task, "sensor", 256, NULL, 3, NULL);
+```
+
+优先级数值越大优先级越高（FreeRTOS 约定）。高优先级任务如果一直就绪，低优先级任务会饿死。
+
+<figure class="fig">
+<svg viewBox="0 0 760 210" class="dg" role="img" aria-label="图 1：优先级反转的链条与优先级继承的介入点">
+<text class="ts" x="380" y="24" text-anchor="middle">抢占带来实时性，也带来新的复杂度</text>
+<rect class="b1" x="25" y="68" width="140" height="46" rx="9"/>
+<rect class="b2" x="195" y="68" width="140" height="46" rx="9"/>
+<rect class="b3" x="365" y="68" width="140" height="46" rx="9"/>
+<rect class="b5" x="535" y="68" width="105" height="46" rx="9"/>
+<rect class="b1" x="665" y="68" width="70" height="46" rx="9"/>
+<line class="l" x1="165" y1="91" x2="195" y2="91" marker-end="url(#arr)"/>
+<line class="l" x1="335" y1="91" x2="365" y2="91" marker-end="url(#arr)"/>
+<line class="l" x1="505" y1="91" x2="535" y2="91" marker-end="url(#arr)"/>
+<line class="l" x1="640" y1="91" x2="665" y2="91" marker-end="url(#arr)"/>
+<text class="ts" x="95" y="82" text-anchor="middle" dominant-baseline="middle">高优先级任务</text>
+<text class="ts" x="95" y="101" text-anchor="middle" dominant-baseline="middle">等待互斥量</text>
+<text class="ts" x="265" y="82" text-anchor="middle" dominant-baseline="middle">中优先级任务</text>
+<text class="ts" x="265" y="101" text-anchor="middle" dominant-baseline="middle">抢占低任务</text>
+<text class="ts" x="435" y="82" text-anchor="middle" dominant-baseline="middle">低优先级任务</text>
+<text class="ts" x="435" y="101" text-anchor="middle" dominant-baseline="middle">持有互斥量</text>
+<text class="ts" x="587" y="82" text-anchor="middle" dominant-baseline="middle">优先级继承</text>
+<text class="ts" x="587" y="101" text-anchor="middle" dominant-baseline="middle">临时提升低任务</text>
+<text class="ts" x="700" y="82" text-anchor="middle" dominant-baseline="middle">解除阻塞</text>
+<text class="ts" x="700" y="101" text-anchor="middle" dominant-baseline="middle">高任务继续</text>
+<rect class="bg" x="20" y="178" width="720" height="24" rx="7"/>
+<text class="ts" x="380" y="190" text-anchor="middle" dominant-baseline="middle">队列传数据 · 信号量传事件 · 互斥量护资源</text>
+</svg>
+<figcaption>图 1：优先级反转的链条与优先级继承的介入点</figcaption>
+</figure>
+
+## 二、同步原语怎么选
+
+| 原语 | 传什么 | 适合 |
+| --- | --- | --- |
+| 队列 | 数据副本 | 传感器采样值、串口帧 |
+| 二值信号量 | 事件通知 | “按键按下了” |
+| 计数信号量 | 计数事件 | 累计若干次中断 |
+| 互斥量 | 共享资源保护 | I2C 总线、显示屏 |
+
+> [!WARNING] 中断里要用 FromISR 版本
+> 在 ISR 中调用 `xQueueSend()` 而不是 `xQueueSendFromISR()`，会导致调度器状态错误甚至崩溃。
+
+## 三、优先级反转
+
+典型场景：低优先级任务持有互斥量访问 I2C，高优先级任务就绪后等待该互斥量；中等优先级任务抢占了低任务，导致高任务间接等中任务。
+
+解法：
+
+- 使用带**优先级继承**的互斥量（`xSemaphoreCreateMutex()`）；
+- 缩短临界区，不要在持锁时做耗时操作；
+- 用队列把资源访问收敛到一个任务，彻底避免多任务抢锁。
+
+## 四、时间与节拍
+
+FreeRTOS 的 `configTICK_RATE_HZ` 决定系统节拍，常见 1000 Hz。`vTaskDelay(pdMS_TO_TICKS(10))` 是相对延时，会因调度抖动累积误差。
+
+周期性任务用 `xTaskGetTickCount()` 记录目标时刻，计算绝对延时，能避免漂移。
+
+## 深化：临界区不是越长越安全
+
+- 关中断或持锁时间越长，系统最坏响应时间越差。
+- 互斥量必须在所有路径上都释放，包括错误分支；用超时获取避免死锁。
+- 中断里不能申请互斥量，只能给出事件通知。
+
+> [!TIP] 任务划分看“变化原因”
+> 不同触发源、不同周期、不同实时性要求的逻辑，通常应该拆成不同任务。
+
+## 常见坑
+
+1. 在 ISR 里调用非 FromISR API
+2. 用信号量传数据导致数据被覆盖
+3. 互斥量没有在所有路径释放
+4. 所有任务都设成最高优先级
+5. 高优先级任务里做长阻塞
+
+## 自测题
+
+> [!QUESTION] FreeRTOS 中队列与信号量怎么选？
+> 队列传数据副本，适合采样值或帧；信号量传事件，二值通知一次发生，计数累计多次。
+
+> [!QUESTION] 什么是优先级反转？
+> 高优先级任务等待低任务持有的资源，而低任务又被中任务抢占，导致高任务间接等待中任务。
+
+> [!QUESTION] 优先级继承解决什么问题？
+> 临时把持锁的低任务提升到等待者优先级，让它尽快释放资源，缩短反转持续时间。
+
+> [!QUESTION] 在中断中为什么必须用 FromISR 版本 API？
+> 普通 API 可能触发阻塞或调度器操作，在 ISR 上下文中会破坏调度状态。

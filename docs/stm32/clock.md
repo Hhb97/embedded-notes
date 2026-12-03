@@ -1,0 +1,116 @@
+---
+level: 基础
+tags: [STM32, 时钟树, PLL, HSI, HSE, 系统时钟]
+summary: STM32 时钟树入门：HSI/HSE/PLL 与 AHB、APB 分频的关系，为什么外设「没反应」常常是时钟没开。
+---
+
+# STM32 选型与时钟树
+
+> [!ABSTRACT] 一句话版本
+> - STM32 上电默认用内部 HSI（常见 8 MHz）；要跑到最高主频需切到外部晶振并经 PLL 倍频。
+> - 总线时钟分域：AHB 给核心与 DMA，APB1/APB2 给外设；不同系列上限不同，必须查手册。
+> - 外设使用前要使能对应总线时钟，这是 HAL 项目里最常见的「代码没错但没反应」。
+
+## 一、选型先看四件事
+
+| 维度 | 要看什么 | 常见选择 |
+| --- | --- | --- |
+| 内核与主频 | M0/M3/M4/M7，72/168/480 MHz | 学习用 F103/F401 足够 |
+| Flash / RAM | 决定能否跑 RTOS 与协议栈 | 至少 64 KB Flash、20 KB RAM 更从容 |
+| 外设数量 | ADC、定时器、串口、DMA 通道 | 按项目需求留 30% 余量 |
+| 封装与引脚 | 引脚数决定能接多少外设 | LQFP48 适合学习，LQFP100 适合项目 |
+
+> [!NOTE] 别只看主频
+> 主频高不等于项目做得快。DMA、中断优先级和外设能力往往更影响系统表现。
+
+<figure class="fig">
+<svg viewBox="0 0 760 210" class="dg" role="img" aria-label="图 1：从时钟源到外设的路径，任何一级没打开，外设都“没反应”">
+<text class="ts" x="380" y="24" text-anchor="middle">时钟是 STM32 的第一张地图</text>
+<rect class="b1" x="25" y="62" width="130" height="46" rx="9"/>
+<rect class="b2" x="185" y="62" width="120" height="46" rx="9"/>
+<rect class="b3" x="335" y="62" width="120" height="46" rx="9"/>
+<rect class="b5" x="490" y="36" width="120" height="40" rx="9"/>
+<rect class="b5" x="490" y="92" width="120" height="40" rx="9"/>
+<rect class="b1" x="640" y="62" width="100" height="46" rx="9"/>
+<line class="l" x1="155" y1="85" x2="185" y2="85" marker-end="url(#arr)"/>
+<line class="l" x1="305" y1="85" x2="335" y2="85" marker-end="url(#arr)"/>
+<line class="l" x1="455" y1="76" x2="490" y2="56" marker-end="url(#arr)"/>
+<line class="l" x1="455" y1="94" x2="490" y2="112" marker-end="url(#arr)"/>
+<line class="l" x1="610" y1="112" x2="640" y2="85" marker-end="url(#arr)"/>
+<text class="ts" x="90" y="76" text-anchor="middle" dominant-baseline="middle">HSI / HSE</text>
+<text class="ts" x="90" y="95" text-anchor="middle" dominant-baseline="middle">8 MHz 时钟源</text>
+<text class="ts" x="245" y="76" text-anchor="middle" dominant-baseline="middle">PLL</text>
+<text class="ts" x="245" y="95" text-anchor="middle" dominant-baseline="middle">倍频到 72 MHz</text>
+<text class="ts" x="395" y="76" text-anchor="middle" dominant-baseline="middle">SYSCLK</text>
+<text class="ts" x="395" y="95" text-anchor="middle" dominant-baseline="middle">系统时钟</text>
+<text class="ts" x="550" y="47" text-anchor="middle" dominant-baseline="middle">AHB → HCLK</text>
+<text class="ts" x="550" y="66" text-anchor="middle" dominant-baseline="middle">内核 / DMA</text>
+<text class="ts" x="550" y="103" text-anchor="middle" dominant-baseline="middle">APB1 / APB2</text>
+<text class="ts" x="550" y="122" text-anchor="middle" dominant-baseline="middle">外设时钟</text>
+<text class="ts" x="690" y="76" text-anchor="middle" dominant-baseline="middle">外设</text>
+<text class="ts" x="690" y="95" text-anchor="middle" dominant-baseline="middle">需单独使能</text>
+<rect class="bg" x="20" y="178" width="720" height="24" rx="7"/>
+<text class="ts" x="380" y="190" text-anchor="middle" dominant-baseline="middle">HSE 精度高 · PLL 提主频 · APB 分频决定外设上限</text>
+</svg>
+<figcaption>图 1：从时钟源到外设的路径，任何一级没打开，外设都“没反应”</figcaption>
+</figure>
+
+## 二、时钟从哪来
+
+- **HSI**：内部 RC 振荡器，启动快、精度一般，常用于默认时钟。
+- **HSE**：外部晶振或时钟源，精度高，是 USB、串口等时序敏感外设的首选。
+- **PLL**：把输入时钟倍频到系统时钟。F1 系列常见配置是 HSE 8 MHz → PLL ×9 → 72 MHz。
+- **LSI / LSE**：低速时钟，给看门狗与 RTC 用，见 [RTC、看门狗与低功耗](#/periph/rtc-lp)。
+
+## 三、总线分频要一起看
+
+系统时钟 SYSCLK 经 AHB 分频给 HCLK，再经 APB1/APB2 分频给外设。F1 系列常见上限：APB1 36 MHz、APB2 72 MHz。
+
+定时器时钟还有一个细节：当对应 APB 预分频不为 1 时，定时器时钟会被倍频到 2 倍 APB 频率。计算 PWM 频率时要把这一点算进去，见 [定时器：PWM 与输入捕获](#/stm32/timer)。
+
+## 四、用 HAL 配置时钟
+
+CubeMX 生成的 `SystemClock_Config()` 做了四件事：使能 HSE、配置 PLL、切换 SYSCLK、设置各总线分频。
+
+```c
+RCC_OscInitTypeDef osc = {0};
+osc.OscillatorType = RCC_OSCILLATORTYPE_HSE;
+osc.HSE = RCC_HSE_ON;
+osc.PLL.PLLState = RCC_PLL_ON;
+osc.PLL.PLLSource = RCC_PLLSOURCE_HSE;
+osc.PLL.PLLMUL = RCC_PLL_MUL9;   // 8 MHz × 9 = 72 MHz
+HAL_RCC_OscConfig(&osc);
+```
+
+如果外部晶振没焊或参数不对，程序可能停在时钟切换处。调试时先确认 HSE 是否就绪，再怀疑业务逻辑。
+
+## 深化：定时器时钟有隐藏的倍频
+
+- 当 APB 预分频大于 1 时，定时器时钟通常是 APB 时钟的 2 倍。
+- 算 PWM 频率前先确认定时器实际时钟源，不要直接用 APB 数值。
+- USB 对时钟精度要求高，通常必须用 HSE 而非 HSI。
+
+> [!TIP] PWM 频率算不对先查时钟
+> 同样的预分频和自动重装载值，定时器时钟不同，输出频率会差一倍。
+
+## 常见坑
+
+1. 外设没用却忘了使能时钟
+2. HSE 没起振就切换到 PLL
+3. APB 分频超过手册上限
+4. 用 HSI 做 USB 时钟
+5. 算定时器频率时忽略倍频规则
+
+## 自测题
+
+> [!QUESTION] STM32 上电默认用什么时钟？
+> 通常使用内部 HSI（常见 8 MHz）；要跑更高主频需使能 HSE 并配置 PLL。
+
+> [!QUESTION] 为什么外设初始化后仍没反应？
+> 最常见原因是没有使能该外设所在的总线时钟；HAL 中对应 `__HAL_RCC_xxx_CLK_ENABLE()`。
+
+> [!QUESTION] F1 系列常见的 HSE 8 MHz 经 PLL 到 72 MHz 怎么算？
+> PLL 倍频系数设为 9，8 MHz × 9 = 72 MHz。
+
+> [!QUESTION] USB 为什么通常必须用 HSE？
+> USB 对时钟精度要求严格，内部 RC 振荡器精度不足，容易导致枚举失败或通信错误。
