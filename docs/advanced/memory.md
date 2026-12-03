@@ -97,6 +97,14 @@ RAM 占用 = `data + bss + stack + heap`。只看编译输出的“RAM 占用”
 > [!TIP] 大数组先改 static
 > 把大局部数组改成 static 或全局，能立刻降低栈压力，但要考虑并发可重入性。
 
+## 进阶：栈保护与 HardFault 现场
+
+Cortex-M 可以开启栈保护：在栈底写入幻数（canary），周期检查是否被改写。FreeRTOS 提供 `uxTaskGetStackHighWaterMark()`，返回任务运行以来最小剩余栈空间。
+
+更系统的做法是在链接脚本里给栈后加一段 MPU 保护区域，越界访问立即触发 MemManage 异常，而不是悄悄破坏相邻变量。
+
+HardFault 处理函数中要保存 R0-R3、R12、LR、PC、xPSR 到备份寄存器，再复位。下次启动读出这些值，配合 map 文件就能定位现场问题。
+
 ## 常见坑
 
 1. 局部开几 KB 大数组

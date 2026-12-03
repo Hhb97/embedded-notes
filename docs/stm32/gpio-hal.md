@@ -106,6 +106,19 @@ void HAL_GPIO_EXTI_Callback(uint16_t pin) {
 > [!TIP] GPIO 速度不是运行频率
 > 速度档位调的是边沿压摆率，不是 MCU 主频。
 
+## 进阶：BSRR 与原子置位
+
+`HAL_GPIO_WritePin()` 最终会操作 ODR，但读—改—写过程可能被中断打断。Cortex-M 提供 BSRR 寄存器，写 1 到低 16 位置位、写 1 到高 16 位清零，且是原子操作：
+
+```c
+GPIOA->BSRR = GPIO_PIN_5;             // 原子置位
+GPIOA->BSRR = (uint32_t)GPIO_PIN_5 << 16;  // 原子清零
+```
+
+需要多个引脚同时变化时，一次写 BSRR 即可，避免引脚状态出现中间态（例如 SPI 片选与时钟先后变化）。
+
+GPIO 锁定功能（LCKR）可防止配置被误改，适合安全相关引脚，但解锁序列繁琐，调试阶段一般不开。
+
 ## 常见坑
 
 1. 复用引脚被两个外设同时占用
