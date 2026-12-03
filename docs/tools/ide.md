@@ -78,6 +78,20 @@ upload_protocol = stlink
 - 烧录算法是否选择了正确的 Flash 扇区；
 - 链接脚本里的栈/堆大小是否满足需求。
 
+## 例子：从零编译一个 STM32 工程
+
+用 PlatformIO 的最小流程：
+
+```bash
+pio project init --board bluepill_f103c8
+# 把 main.c 放进 src/
+pio run                 # 编译，生成 .pio/build/.../firmware.elf
+pio run -t upload       # 通过 ST-Link 烧录
+pio device monitor      # 打开串口监视器
+```
+
+`pio run` 报错先看芯片型号和框架是否匹配；烧录失败先看 ST-Link 是否被识别、SWD 引脚是否被占用。
+
 ## 深化：编译过了不等于能跑
 
 - 链接脚本决定代码和数据放在哪，配置错了程序会跑飞。

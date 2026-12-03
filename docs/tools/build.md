@@ -82,6 +82,17 @@ Debug/
 > [!NOTE] 不要只靠日期命名固件
 > 同一天可能编译多次；commit hash 才是唯一标识。
 
+## 例子：把 commit hash 编进固件
+
+Makefile 里生成头文件：
+
+```make
+HASH := $(shell git rev-parse --short HEAD)
+echo '#define FW_HASH "$(HASH)"' > build/version.h
+```
+
+固件启动时通过串口打印 `FW_HASH`，现场返修时读出这个字符串，就能确定设备运行的是哪次提交。比 `v1.2_final_2.hex` 这类文件名可靠得多。
+
 ## 深化：链接脚本也要进版本库
 
 - 链接脚本决定内存布局，改它等于改硬件行为，必须可 diff。

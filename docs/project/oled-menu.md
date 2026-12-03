@@ -75,6 +75,29 @@ typedef struct {
 > [!TIP] 先做纯文本模拟
 > 在串口上打印菜单状态树，确认层级与返回逻辑正确，再接OLED。
 
+## 例子：菜单状态机的一次转移
+
+当前状态 `MENU_MAIN`，光标在「设置」上，收到 `KEY_ENTER`：
+
+```c
+case MENU_MAIN:
+    if (ev == EV_ENTER && cursor == 1) {
+        stack_push(MENU_MAIN);
+        state = MENU_SETTING;
+        cursor = 0;
+        dirty = 1;
+    }
+    break;
+case MENU_SETTING:
+    if (ev == EV_BACK) {
+        state = stack_pop();
+        dirty = 1;
+    }
+    break;
+```
+
+`dirty=1` 触发局部重绘。如果按下后界面没变化，先用串口打印 `state` 和 `ev`，确认状态机是否收到事件。
+
 ## 深化：返回逻辑要统一
 
 - 所有子菜单共享一个返回事件处理，不要每个界面各写一份。

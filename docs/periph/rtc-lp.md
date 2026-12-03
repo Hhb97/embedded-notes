@@ -71,6 +71,18 @@ Stop 模式下通常从断点继续执行；Standby 唤醒相当于复位，程�
 - 外设时钟与 GPIO 要重新初始化；
 - 对时间敏感的变量要用 RTC 时间戳重建，而不是假设连续性。
 
+## 例子：RTC 闹钟唤醒 Stop 模式
+
+```c
+HAL_RTC_SetAlarm_IT(&hrtc, &alarm, RTC_FORMAT_BIN);
+HAL_SuspendTick();
+HAL_PWR_EnterSTOPMode(PWR_LOWPOWERREGULATOR_ON, PWR_STOPENTRY_WFI);
+SystemClock_Config();       // 唤醒后时钟要重新配置
+HAL_ResumeTick();
+```
+
+验证：进入 Stop 前翻转 LED，唤醒后再翻转一次，用秒表计时。若闹钟没唤醒，先查 LSE 是否起振、闹钟中断是否使能。
+
 ## 深化：未用引脚也要处理
 
 - 悬空输入会因噪声反复翻转，增加功耗；未用引脚应配置为模拟输入或明确上下拉。

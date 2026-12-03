@@ -82,6 +82,29 @@ if (tick_ms - last_key_tick >= 10) {
 > [!TIP] 用 tick 差而不是相等判断
 > `if (tick - last >= period)` 能容忍偶尔漏拍；`if (tick == last + period)` 在中断延迟后会直接错过。
 
+## 例子：把 delay 改成非阻塞
+
+阻塞版：
+
+```c
+while (1) { key_scan(); delay_ms(20); display_refresh(); }
+```
+
+改成非阻塞版：
+
+```c
+if (tick_ms - last_key >= 20) {
+    last_key = tick_ms;
+    key_scan();
+}
+if (tick_ms - last_disp >= 30) {
+    last_disp = tick_ms;
+    display_refresh();
+}
+```
+
+用逻辑分析仪量两个任务的周期，应该分别稳定在 20 ms 和 30 ms 附近，而不是互相累加。
+
 ## 深化：状态机比标志位组合好读
 
 - 多个 flag 的组合会产生大量隐含状态，例如“按下了但还没松开又超时”。

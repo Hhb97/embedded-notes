@@ -77,6 +77,32 @@ FreeRTOS 的 `configTICK_RATE_HZ` 决定系统节拍，常见 1000 Hz。`vTaskDe
 
 周期性任务用 `xTaskGetTickCount()` 记录目标时刻，计算绝对延时，能避免漂移。
 
+## 例子：传感器任务通过队列发数据
+
+```c
+QueueHandle_t q = xQueueCreate(8, sizeof(uint16_t));
+
+void sensor_task(void *arg) {
+    uint16_t v;
+    for (;;) {
+        v = read_sensor();
+        xQueueSend(q, &v, pdMS_TO_TICKS(10));
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+
+void report_task(void *arg) {
+    uint16_t v;
+    for (;;) {
+        if (xQueueReceive(q, &v, pdMS_TO_TICKS(1000)) == pdTRUE) {
+            printf("value=%u\r\n", v);
+        }
+    }
+}
+```
+
+队列深度 8 足够吸收短时突发；若持续丢数据，说明上报任务处理太慢，应提高优先级或降低采样率。
+
 ## 深化：临界区不是越长越安全
 
 - 关中断或持锁时间越长，系统最坏响应时间越差。

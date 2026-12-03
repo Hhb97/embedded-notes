@@ -79,6 +79,24 @@ process_frame(rx_buf, len);
 > [!WARNING] 错误标志会阻塞后续接收
 > STM32 的 USART 在错误标志未清除时可能停止接收，务必在错误回调里读取并清除。
 
+## 例子：接收一帧 Modbus RTU
+
+115200、8N1、变长帧，用 IDLE 判断帧尾：
+
+```c
+void USART1_IRQHandler(void) {
+    if (__HAL_UART_GET_FLAG(&huart1, UART_FLAG_IDLE)) {
+        __HAL_UART_CLEAR_IDLEFLAG(&huart1);
+        HAL_UART_DMAStop(&huart1);
+        uint32_t len = RX_SIZE - __HAL_DMA_GET_COUNTER(&hdma_usart1_rx);
+        process_frame(rx_buf, len);
+        HAL_UART_Receive_DMA(&huart1, rx_buf, RX_SIZE);
+    }
+}
+```
+
+验证：PC 连续发 8 字节，断点看 `len` 是否等于 8；若等于 0 或远大于 8，多半是 IDLE 标志没清或 DMA 没重启。
+
 ## 深化：循环 DMA 要自己算长度
 
 - 循环模式下 DMA 计数器会绕回，帧长要用「写入位置与上次位置之差」计算。

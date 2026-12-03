@@ -81,6 +81,22 @@ GPIO 速度档位控制的是输出驱动压摆率，不是“运行频率”。
 3. 用 `HAL_GPIO_DeInit()` 或重新分配引脚；
 4. 确认没有两处代码重复初始化同一个引脚。
 
+## 例子：按键中断控制 LED
+
+```c
+HAL_GPIO_Init(GPIOA, &gpio);   // PA0 输入，上拉
+HAL_NVIC_SetPriority(EXTI0_IRQn, 2, 0);
+HAL_NVIC_EnableIRQ(EXTI0_IRQn);
+
+void HAL_GPIO_EXTI_Callback(uint16_t pin) {
+    if (pin == GPIO_PIN_0) {
+        HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_13);
+    }
+}
+```
+
+若按下没反应，先量 PA0 电平：未按下应接近 3.3 V，按下接近 0 V。电平正确就查 EXTI 线映射与 NVIC 使能。
+
 ## 深化：开漏一定要有上拉
 
 - I2C 用开漏是为了实现“线与”，总线上必须有上拉电阻。

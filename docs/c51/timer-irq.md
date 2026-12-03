@@ -80,6 +80,31 @@ void timer0_isr(void) interrupt 1 {
 
 这也解释了为什么串口通信对晶振精度敏感：波特率误差累积后，两边采样点会错开。
 
+## 例子：用定时器做 1 ms 心跳
+
+12 MHz 经典 12T 内核，机器周期 1 μs，定时 1 ms 需要 1000 次计数：
+
+```c
+unsigned int tick_ms;
+
+void timer0_init(void) {
+    TMOD |= 0x01;             // T0 模式 1：16 位定时
+    TH0 = (65536 - 1000) / 256;
+    TL0 = (65536 - 1000) % 256;
+    ET0 = 1; EA = 1; TR0 = 1;
+}
+
+void t0_isr(void) interrupt 1 {
+    TH0 = (65536 - 1000) / 256;   // 模式 1 必须重装
+    TL0 = (65536 - 1000) % 256;
+    tick_ms++;
+}
+
+void main(void) { timer0_init(); while (1); }
+```
+
+在主循环用 `if (tick_ms - last >= 500) { LED = ~LED; last = tick_ms; }` 就能得到 1 Hz 闪烁，且主循环不再被延时阻塞。
+
 ## 深化：中断与主循环的分工
 
 - 中断负责「发生了什么」，主循环负责「怎么处理」；这样时序确定、逻辑清晰。

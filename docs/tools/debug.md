@@ -79,6 +79,23 @@ HardFault 常见原因是栈溢出、数组越界、访问未初始化外设、�
 - 保存失败时的外设寄存器快照；
 - 关闭编译优化或用 `-Og` 复现，避免优化改变时序。
 
+## 例子：定位一次 HardFault
+
+在启动文件里找到 `HardFault_Handler`，改成：
+
+```c
+void HardFault_Handler(void) {
+    __asm("tst lr, #4");
+    __asm("ite eq");
+    __asm("mrseq r0, msp");
+    __asm("mrsne r0, psp");
+    fault_dump(r0);       // 打印栈里的 PC / LR
+    while (1);
+}
+```
+
+拿到 PC 后，在 `.map` 文件里找到对应函数与地址区间。若 PC 落在 `malloc` 或 memcpy 附近，优先怀疑栈溢出与数组越界。
+
 ## 深化：printf 也会改变时序
 
 - 串口打印本身耗时，可能让竞态条件消失，产生“加了打印就不复现”的假象。

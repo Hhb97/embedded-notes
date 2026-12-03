@@ -84,6 +84,18 @@ HAL_RCC_OscConfig(&osc);
 
 如果外部晶振没焊或参数不对，程序可能停在时钟切换处。调试时先确认 HSE 是否就绪，再怀疑业务逻辑。
 
+## 例子：验证 PLL 是否真的跑在 72 MHz
+
+CubeMX 配置 HSE=8 MHz、PLL×9 后，把 MCO 引脚输出系统时钟：
+
+```c
+HAL_RCC_MCOConfig(RCC_MCO, RCC_MCO1SOURCE_SYSCLK, RCC_MCODIV_1);
+```
+
+用示波器或频率计测 PA8，应看到约 72 MHz。若只有 8 MHz，说明仍在使用 HSE 或 HSI，PLL 切换失败。
+
+再测一次 APB1 定时器时钟：PWM 频率算出来总是差一倍时，多半是没算 APB 倍频规则。
+
 ## 深化：定时器时钟有隐藏的倍频
 
 - 当 APB 预分频大于 1 时，定时器时钟通常是 APB 时钟的 2 倍。

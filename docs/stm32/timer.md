@@ -78,6 +78,24 @@ HAL_TIM_PWM_Start(&htim, TIM_CHANNEL_1);
 
 多外设项目里应逐步从 `HAL_Delay` 迁到中断或状态机，见 [裸机架构与状态机](#/rtos/baremetal)。
 
+## 例子：舵机 50 Hz 脉宽怎么算
+
+舵机要求 20 ms 周期、0.5～2.5 ms 脉宽。定时器时钟 72 MHz：
+
+```text
+取 PSC = 72-1 → 计数时钟 1 MHz（1 μs 一次）
+ARR = 20000-1 → 周期 20 ms（50 Hz）
+0°   → CCR = 500  （0.5 ms）
+90°  → CCR = 1500 （1.5 ms）
+180° → CCR = 2500 （2.5 ms）
+```
+
+```c
+__HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_1, 1500);
+```
+
+若舵机抖动，先确认电源电流够不够，再量 PWM 频率是否为 50 Hz。
+
 ## 深化：PWM 模式极性会反相
 
 - PWM1 与 PWM2 在计数前半段的有效电平相反，肉眼看到的是「控制反向」。

@@ -77,6 +77,34 @@ P0 口没有内部上拉，做输入时必须外接上拉电阻，否则引脚�
 
 扫描频率 100 Hz 左右就够；太快会浪费 CPU，太慢手感迟钝。扫描时同样要消抖。
 
+## 例子：按键按一次 LED 翻转一次
+
+```c
+#include <reg52.h>
+sbit LED = P1^0;
+sbit KEY = P1^4;              // 按键接 P1.4，按下为低
+
+void delay_ms(unsigned int n) {
+    unsigned int i;
+    while (n--) for (i = 0; i < 110; i++);
+}
+
+void main(void) {
+    P1 = 0xFF;                // 准双向 IO：先写 1 才能读输入
+    while (1) {
+        if (KEY == 0) {
+            delay_ms(20);     // 抖动等待
+            if (KEY == 0) {   // 二次确认
+                LED = ~LED;
+                while (KEY == 0);   // 等松开，避免连触发
+            }
+        }
+    }
+}
+```
+
+这个版本简单但会阻塞。把它改成定时扫描版，就是 [裸机架构与状态机](#/rtos/baremetal) 的练习。
+
 ## 深化：拉电流与灌电流
 
 - 51 的低电平灌电流能力通常强于高电平拉电流，LED 优先接成低电平点亮。

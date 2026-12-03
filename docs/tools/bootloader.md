@@ -73,6 +73,20 @@ __set_MSP(*(uint32_t*)APP_ADDR);   // 设置主栈指针
 
 签名验证必须在 Bootloader 里做；只在 App 里校验，攻击者绕过 App 就没用了。
 
+## 例子：跳转到 App 前检查向量表
+
+```c
+uint32_t app_addr = 0x08004000;
+if (((*(volatile uint32_t *)app_addr) & 0x2FFE0000) == 0x20000000) {
+    __disable_irq();
+    SCB->VTOR = app_addr;
+    __set_MSP(*(volatile uint32_t *)app_addr);
+    ((void (*)(void))(*(volatile uint32_t *)(app_addr + 4)))();
+}
+```
+
+那个判断是在检查 App 的初始栈指针是否落在 RAM 范围内。若不检查就跳，App 区为空时会直接 HardFault，且很难定位。
+
 ## 深化：向量表偏移与链接脚本要对上
 
 - App 链接脚本的起始地址必须与 Bootloader 跳转地址一致。
