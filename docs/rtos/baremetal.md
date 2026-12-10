@@ -27,6 +27,53 @@ if (tick_ms - last_key_tick >= 10) {
  tick 由定时器中断提供，主循环只判断时间是否到。
 
 <figure class="fig">
+<svg viewBox="0 0 760 300" class="dg" role="img" aria-label="图 2：阻塞延时与时间戳轮询在同一条时间轴上的差别">
+<text class="th" x="380" y="30" text-anchor="middle">一个 delay 能把整条主循环拖垮</text>
+<text class="ts" x="40" y="84" dominant-baseline="middle">阻塞写法</text>
+<rect class="b2" x="140" y="66" width="60" height="34" rx="6"/>
+<text class="ts" x="170" y="83" text-anchor="middle" dominant-baseline="middle">按键</text>
+<rect class="b4" x="200" y="66" width="340" height="34" rx="6"/>
+<text class="ts" x="370" y="83" text-anchor="middle" dominant-baseline="middle">delay_ms(100) 什么都不干</text>
+<rect class="b2" x="540" y="66" width="60" height="34" rx="6"/>
+<text class="ts" x="570" y="83" text-anchor="middle" dominant-baseline="middle">显示</text>
+<rect class="b2" x="600" y="66" width="60" height="34" rx="6"/>
+<text class="ts" x="630" y="83" text-anchor="middle" dominant-baseline="middle">串口</text>
+<text class="ta" x="370" y="118" text-anchor="middle">这 100 ms 里按键按了也看不到，串口来了也接不住</text>
+<text class="ts" x="40" y="174" dominant-baseline="middle">时间戳写法</text>
+<rect class="b2" x="140" y="156" width="52" height="34" rx="6"/>
+<text class="ts" x="166" y="173" text-anchor="middle" dominant-baseline="middle">按键</text>
+<rect class="b1" x="196" y="156" width="52" height="34" rx="6"/>
+<text class="ts" x="222" y="173" text-anchor="middle" dominant-baseline="middle">显示</text>
+<rect class="b3" x="252" y="156" width="52" height="34" rx="6"/>
+<text class="ts" x="278" y="173" text-anchor="middle" dominant-baseline="middle">串口</text>
+<rect class="b2" x="308" y="156" width="52" height="34" rx="6"/>
+<text class="ts" x="334" y="173" text-anchor="middle" dominant-baseline="middle">按键</text>
+<rect class="b1" x="364" y="156" width="52" height="34" rx="6"/>
+<text class="ts" x="390" y="173" text-anchor="middle" dominant-baseline="middle">显示</text>
+<rect class="b3" x="420" y="156" width="52" height="34" rx="6"/>
+<text class="ts" x="446" y="173" text-anchor="middle" dominant-baseline="middle">串口</text>
+<rect class="b2" x="476" y="156" width="52" height="34" rx="6"/>
+<text class="ts" x="502" y="173" text-anchor="middle" dominant-baseline="middle">按键</text>
+<rect class="b1" x="532" y="156" width="52" height="34" rx="6"/>
+<text class="ts" x="558" y="173" text-anchor="middle" dominant-baseline="middle">显示</text>
+<rect class="b3" x="588" y="156" width="52" height="34" rx="6"/>
+<text class="ts" x="614" y="173" text-anchor="middle" dominant-baseline="middle">串口</text>
+<text class="ta" x="390" y="208" text-anchor="middle">每一轮都很短，三件事看起来就是同时在跑</text>
+<rect class="bg" x="40" y="236" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="254" text-anchor="middle" dominant-baseline="middle">改法只有一句：把「等 100 ms」换成「看看够不够 100 ms 了」</text>
+<text class="ts" x="380" y="272" text-anchor="middle" dominant-baseline="middle">主循环一轮的时间决定了系统的响应上限——任何一个阻塞都会写进这个数</text>
+</svg>
+<figcaption>图 2：两种写法做的事一样多，差别只在主循环一轮要跑多久</figcaption>
+</figure>
+
+两种写法做的事情一样多，差别只在**主循环一轮要跑多久**。上面那条时间轴里，`delay_ms(100)` 把一轮拉长到 100 ms 以上，于是：按键在这段时间里按下又松开，程序完全不知道；串口来了几十个字节，缓冲区满了就丢。
+
+**主循环一轮的最长时间，就是整个系统的响应上限。** 这个数值得专门测一下：在循环开头翻转一个空闲 IO，用示波器量它的周期，最慢的那一轮一目了然。一般要控制在 10 ms 以内，按键和显示才跟手。
+
+> [!TIP] 时间戳比较要防回绕
+> `if (tick_ms - last >= 10)` 这种写法是对的——无符号数做减法，`tick_ms` 回绕时差值依然正确。写成 `if (tick_ms >= last + 10)` 就会在回绕时出错，现象是「连续跑了几十天之后某个任务不动了」。这类 bug 在实验室基本测不出来。
+
+<figure class="fig">
 <svg viewBox="0 0 760 210" class="dg" role="img" aria-label="图 1：裸机的推荐结构——中断只置标志，主循环用状态机消费事件">
 <text class="ts" x="380" y="24" text-anchor="middle">裸机也可以很优雅</text>
 <rect class="b1" x="25" y="68" width="140" height="46" rx="9"/>

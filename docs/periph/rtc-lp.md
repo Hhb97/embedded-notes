@@ -53,6 +53,24 @@ RTC 用 LSI 时，_day_ 累计误差可能达到几分钟；做时间戳时必�
 > [!CAUTION] 别在主循环里无脑喂狗
 > 卡死在某个任务里仍能喂狗时，看门狗失去意义。应在确认关键任务都完成后再喂，或由多个任务共同“签到”。
 
+「共同签到」具体怎么写：每个关键任务跑完一轮就置一个 bit，喂狗的地方检查这些 bit 是否都置上了，全到齐才喂，然后清零重来。
+
+```c
+#define TASK_ALL  (BIT_SENSOR | BIT_COMM | BIT_CTRL)
+volatile uint32_t alive;        // 各任务跑完一轮就 alive |= BIT_xxx
+if ((alive & TASK_ALL) == TASK_ALL) {
+    HAL_IWDG_Refresh(&hiwdg);
+    alive = 0;
+}
+```
+
+这样任何一个任务卡住，狗都喂不上，系统会复位——这才是看门狗该有的效果。
+
+超时时间怎么定：取**正常情况下最慢一轮的 2~3 倍**。定太短会在偶尔的长耗时操作（擦 Flash、长距离通信重试）时误复位；定太长则故障后迟迟不恢复。IWDG 由 LSI 驱动，而 LSI 的频率误差可能有 ±50%，所以余量要留够，别卡着算。
+
+> [!TIP] 复位原因要记下来
+> RCC 的复位标志寄存器能区分上电复位、引脚复位和看门狗复位。启动时读一次、存进日志再清掉，现场出问题时就能知道「到底是断电了还是被狗咬了」——这两者的排查方向完全不同。
+
 ## 三、几种低功耗模式
 
 | 模式 | 保持内容 | 唤醒源 | 典型电流 |
@@ -62,6 +80,41 @@ RTC 用 LSI 时，_day_ 累计误差可能达到几分钟；做时间戳时必�
 | Standby | 仅备份域/RTC | RTC 闹钟、WKUP 引脚 | 亚微安级 |
 
 具体数值以芯片数据手册为准。
+
+<figure class="fig">
+<svg viewBox="0 0 760 310" class="dg" role="img" aria-label="图 2：四级低功耗模式关掉的东西与唤醒代价">
+<text class="th" x="380" y="30" text-anchor="middle">越省电，关掉的越多，醒来的代价越大</text>
+<rect class="b2" x="40" y="56" width="680" height="40" rx="9"/>
+<text class="tb" x="120" y="76" text-anchor="middle" dominant-baseline="middle">Run</text>
+<text class="ts" x="430" y="76" text-anchor="middle" dominant-baseline="middle">全速运行 · 毫安到几十毫安 · 无需唤醒</text>
+<rect class="b1" x="80" y="104" width="640" height="40" rx="9"/>
+<text class="tb" x="150" y="124" text-anchor="middle" dominant-baseline="middle">Sleep</text>
+<text class="ts" x="450" y="124" text-anchor="middle" dominant-baseline="middle">只停 CPU，外设全在 · 毫安级 · 任意中断立即唤醒</text>
+<rect class="b3" x="120" y="152" width="600" height="40" rx="9"/>
+<text class="tb" x="190" y="172" text-anchor="middle" dominant-baseline="middle">Stop</text>
+<text class="ts" x="470" y="172" text-anchor="middle" dominant-baseline="middle">关主时钟，RAM 和寄存器还在 · 微安级 · 醒来要重配时钟</text>
+<rect class="b4" x="160" y="200" width="560" height="40" rx="9"/>
+<text class="tb" x="230" y="220" text-anchor="middle" dominant-baseline="middle">Standby</text>
+<text class="ts" x="490" y="220" text-anchor="middle" dominant-baseline="middle">只剩备份域 · 亚微安级 · 醒来等于复位，RAM 全丢</text>
+<rect class="bg" x="40" y="256" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="274" text-anchor="middle" dominant-baseline="middle">选哪一级看两个数：醒来的频率，和醒来需要恢复多少东西</text>
+<text class="ts" x="380" y="292" text-anchor="middle" dominant-baseline="middle">秒级醒一次用 Stop；小时级醒一次才值得用 Standby，否则恢复的开销反而更费电</text>
+</svg>
+<figcaption>图 2：四级低功耗。往下每走一级省一个数量级，但要恢复的东西也多一层</figcaption>
+</figure>
+
+选哪一级不是「越省越好」，要算一笔**总账**：醒来一次的恢复开销，乘以醒来的频率。
+
+```text
+设 Stop 模式 20 µA，Standby 2 µA，差 18 µA
+从 Standby 醒来等于复位，要重新初始化全部外设，按 50 ms × 10 mA 估
+一次恢复多花的电量 ≈ 0.5 mA·ms
+省下的 18 µA 要攒够这笔开销，需要约 28 秒
+```
+
+也就是说：**醒来间隔短于半分钟，用 Standby 反而更费电**。秒级唤醒的场合（比如每 5 秒采一次传感器）应该用 Stop——RAM 和寄存器都还在，醒来只要重配时钟，几百微秒就能接着干活。
+
+Standby 真正的用武之地是**小时级甚至天级**的唤醒：数据记录仪每小时记一次、遥控器放着不动等按键。这些场合恢复开销摊得足够薄，亚微安的静态电流才真正决定电池寿命。
 
 ## 四、唤醒后要恢复什么
 

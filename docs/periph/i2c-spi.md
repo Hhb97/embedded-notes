@@ -65,6 +65,87 @@ summary: STM32 硬件 I2C 与 SPI：地址与应答、时钟极性与相位、�
 
 从机 datasheet 会标明模式。用逻辑分析仪看 SCK 空闲电平和采样边沿，能快速确认。
 
+<figure class="fig">
+<svg viewBox="0 0 760 330" class="dg" role="img" aria-label="图 2：CPOL 与 CPHA 组合出的四种 SPI 模式">
+<text class="th" x="380" y="30" text-anchor="middle">CPOL 定空闲电平，CPHA 定采第几个沿</text>
+<text class="ts" x="40" y="84" dominant-baseline="middle">模式 0</text>
+<text class="ts" x="130" y="84" dominant-baseline="middle">CPOL=0</text>
+<line class="l" x1="210" y1="96" x2="240" y2="96"/>
+<line class="l" x1="240" y1="96" x2="240" y2="66"/>
+<line class="l" x1="240" y1="66" x2="280" y2="66"/>
+<line class="l" x1="280" y1="66" x2="280" y2="96"/>
+<line class="l" x1="280" y1="96" x2="320" y2="96"/>
+<line class="l" x1="320" y1="96" x2="320" y2="66"/>
+<line class="l" x1="320" y1="66" x2="360" y2="66"/>
+<line class="l" x1="360" y1="66" x2="360" y2="96"/>
+<line class="l" x1="360" y1="96" x2="400" y2="96"/>
+<circle class="bf" cx="240" cy="81" r="4"/>
+<circle class="bf" cx="320" cy="81" r="4"/>
+<text class="ta" x="420" y="84" dominant-baseline="middle">空闲低，第一个（上升）沿采样</text>
+<text class="ts" x="40" y="154" dominant-baseline="middle">模式 1</text>
+<text class="ts" x="130" y="154" dominant-baseline="middle">CPOL=0</text>
+<line class="l" x1="210" y1="166" x2="240" y2="166"/>
+<line class="l" x1="240" y1="166" x2="240" y2="136"/>
+<line class="l" x1="240" y1="136" x2="280" y2="136"/>
+<line class="l" x1="280" y1="136" x2="280" y2="166"/>
+<line class="l" x1="280" y1="166" x2="320" y2="166"/>
+<line class="l" x1="320" y1="166" x2="320" y2="136"/>
+<line class="l" x1="320" y1="136" x2="360" y2="136"/>
+<line class="l" x1="360" y1="136" x2="360" y2="166"/>
+<line class="l" x1="360" y1="166" x2="400" y2="166"/>
+<circle class="bf" cx="280" cy="151" r="4"/>
+<circle class="bf" cx="360" cy="151" r="4"/>
+<text class="ta" x="420" y="154" dominant-baseline="middle">空闲低，第二个（下降）沿采样</text>
+<text class="ts" x="40" y="224" dominant-baseline="middle">模式 2</text>
+<text class="ts" x="130" y="224" dominant-baseline="middle">CPOL=1</text>
+<line class="l" x1="210" y1="206" x2="240" y2="206"/>
+<line class="l" x1="240" y1="206" x2="240" y2="236"/>
+<line class="l" x1="240" y1="236" x2="280" y2="236"/>
+<line class="l" x1="280" y1="236" x2="280" y2="206"/>
+<line class="l" x1="280" y1="206" x2="320" y2="206"/>
+<line class="l" x1="320" y1="206" x2="320" y2="236"/>
+<line class="l" x1="320" y1="236" x2="360" y2="236"/>
+<line class="l" x1="360" y1="236" x2="360" y2="206"/>
+<line class="l" x1="360" y1="206" x2="400" y2="206"/>
+<circle class="bf" cx="240" cy="221" r="4"/>
+<circle class="bf" cx="320" cy="221" r="4"/>
+<text class="ta" x="420" y="224" dominant-baseline="middle">空闲高，第一个（下降）沿采样</text>
+<text class="ts" x="40" y="294" dominant-baseline="middle">模式 3</text>
+<text class="ts" x="130" y="294" dominant-baseline="middle">CPOL=1</text>
+<line class="l" x1="210" y1="276" x2="240" y2="276"/>
+<line class="l" x1="240" y1="276" x2="240" y2="306"/>
+<line class="l" x1="240" y1="306" x2="280" y2="306"/>
+<line class="l" x1="280" y1="306" x2="280" y2="276"/>
+<line class="l" x1="280" y1="276" x2="320" y2="276"/>
+<line class="l" x1="320" y1="276" x2="320" y2="306"/>
+<line class="l" x1="320" y1="306" x2="360" y2="306"/>
+<line class="l" x1="360" y1="306" x2="360" y2="276"/>
+<line class="l" x1="360" y1="276" x2="400" y2="276"/>
+<circle class="bf" cx="280" cy="291" r="4"/>
+<circle class="bf" cx="360" cy="291" r="4"/>
+<text class="ta" x="420" y="294" dominant-baseline="middle">空闲高，第二个（上升）沿采样</text>
+</svg>
+<figcaption>图 2：实心点是采样时刻。接错模式的典型现象是数据整体错一位，或读回来全是 0x00 / 0xFF</figcaption>
+</figure>
+
+两个参数各管一件事，分开记就不会混：
+
+- **CPOL** 决定 SCK **空闲时**停在高还是低。逻辑分析仪上一看便知——片选拉低之后、第一个脉冲之前，SCK 是什么电平。
+- **CPHA** 决定在**第几个边沿**采样。CPHA=0 采第一个沿，CPHA=1 采第二个沿。
+
+「第一个沿」在 CPOL=0 时是上升沿、CPOL=1 时是下降沿，这就是为什么模式 0 和模式 3 都在上升沿采样，而两者空闲电平相反。**别背那张边沿表，记住上面两句就够了。**
+
+模式接错的现象很好认：
+
+| 现象 | 多半是 |
+| --- | --- |
+| 数据整体错一位（0x55 读成 0xAA） | CPHA 错了，采样差半个时钟 |
+| 读回来全是 0x00 或 0xFF | CPOL 错，或 CS 没拉低、MISO 没接 |
+| 低速能读、提速就错 | 模式是对的，问题在走线太长或边沿太软 |
+
+> [!TIP] 不确定就四种都试一遍
+> SPI 一共只有四种模式。写个循环把 0~3 轮一遍、每次读一下器件 ID，比反复核对手册时序图快得多，读到正确 ID 的那个就是对的。
+
 ## 四、总线锁死与恢复
 
 I2C 从机在传输中途复位，可能把 SDA 一直拉低，总线锁死。恢复步骤：

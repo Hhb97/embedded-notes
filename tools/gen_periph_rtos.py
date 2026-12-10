@@ -2,6 +2,232 @@
 """生成「外设与协议」4 篇与「裸机与 RTOS」2 篇。"""
 from pagegen import write, fig
 
+# 页内第二张图：手写 SVG（pagegen.fig 只画单行方块流程图）。
+# 规范见 WRITING_GUIDE.md：figure 内不能有空行，svg 不写 width/height，颜色只用 class。
+FIG_SAMPLE_HOLD = '''<figure class="fig">
+<svg viewBox="0 0 760 320" class="dg" role="img" aria-label="图 2：源阻抗与采样电容决定了采样时间要留多久">
+<text class="th" x="380" y="30" text-anchor="middle">采样时间够不够，取决于源阻抗</text>
+<text class="ts" x="46" y="90" dominant-baseline="middle">信号源</text>
+<line class="l" x1="106" y1="90" x2="150" y2="90"/>
+<rect class="b1" x="150" y="76" width="70" height="28" rx="6"/>
+<text class="ts" x="185" y="90" text-anchor="middle" dominant-baseline="middle">Rs</text>
+<line class="l" x1="220" y1="90" x2="280" y2="90"/>
+<rect class="b3" x="280" y="76" width="80" height="28" rx="6"/>
+<text class="ts" x="320" y="90" text-anchor="middle" dominant-baseline="middle">采样开关</text>
+<line class="l" x1="360" y1="90" x2="420" y2="90"/>
+<circle class="bf" cx="420" cy="90" r="4"/>
+<line class="l" x1="420" y1="90" x2="470" y2="90"/>
+<rect class="b2" x="470" y="76" width="90" height="28" rx="6"/>
+<text class="ts" x="515" y="90" text-anchor="middle" dominant-baseline="middle">ADC 内核</text>
+<line class="l" x1="420" y1="90" x2="420" y2="118"/>
+<rect class="b5" x="386" y="118" width="68" height="26" rx="6"/>
+<text class="ts" x="420" y="131" text-anchor="middle" dominant-baseline="middle">Cs</text>
+<line class="l" x1="420" y1="144" x2="420" y2="164"/>
+<line class="l" x1="400" y1="164" x2="440" y2="164"/>
+<line class="l" x1="407" y1="170" x2="433" y2="170"/>
+<text class="ts" x="40" y="214" dominant-baseline="middle">Cs 电压</text>
+<line class="ld" x1="130" y1="196" x2="660" y2="196"/>
+<text class="ts" x="668" y="196" dominant-baseline="middle">目标值</text>
+<line class="l" x1="130" y1="256" x2="190" y2="226"/>
+<line class="l" x1="190" y1="226" x2="250" y2="208"/>
+<line class="l" x1="250" y1="208" x2="340" y2="199"/>
+<line class="l" x1="340" y1="199" x2="660" y2="196"/>
+<line class="ld" x1="250" y1="188" x2="250" y2="268"/>
+<text class="ts" x="250" y="282" text-anchor="middle">采样时间太短，这里就截断了</text>
+<line class="ld" x1="430" y1="188" x2="430" y2="268"/>
+<text class="ta" x="430" y="282" text-anchor="middle">留够时间，误差才可忽略</text>
+<rect class="bg" x="40" y="292" width="680" height="24" rx="9"/>
+<text class="ts" x="380" y="304" text-anchor="middle" dominant-baseline="middle">要充到 12 位精度（半个 LSB），需要约 9 个时间常数 τ = (Rs + Ron) × Cs</text>
+</svg>
+<figcaption>图 2：ADC 不是「瞬间读一下」，而是先给内部电容充电。源阻抗越大，这一步越慢</figcaption>
+</figure>'''
+
+FIG_SPI_MODES = '''<figure class="fig">
+<svg viewBox="0 0 760 330" class="dg" role="img" aria-label="图 2：CPOL 与 CPHA 组合出的四种 SPI 模式">
+<text class="th" x="380" y="30" text-anchor="middle">CPOL 定空闲电平，CPHA 定采第几个沿</text>
+<text class="ts" x="40" y="84" dominant-baseline="middle">模式 0</text>
+<text class="ts" x="130" y="84" dominant-baseline="middle">CPOL=0</text>
+<line class="l" x1="210" y1="96" x2="240" y2="96"/>
+<line class="l" x1="240" y1="96" x2="240" y2="66"/>
+<line class="l" x1="240" y1="66" x2="280" y2="66"/>
+<line class="l" x1="280" y1="66" x2="280" y2="96"/>
+<line class="l" x1="280" y1="96" x2="320" y2="96"/>
+<line class="l" x1="320" y1="96" x2="320" y2="66"/>
+<line class="l" x1="320" y1="66" x2="360" y2="66"/>
+<line class="l" x1="360" y1="66" x2="360" y2="96"/>
+<line class="l" x1="360" y1="96" x2="400" y2="96"/>
+<circle class="bf" cx="240" cy="81" r="4"/>
+<circle class="bf" cx="320" cy="81" r="4"/>
+<text class="ta" x="420" y="84" dominant-baseline="middle">空闲低，第一个（上升）沿采样</text>
+<text class="ts" x="40" y="154" dominant-baseline="middle">模式 1</text>
+<text class="ts" x="130" y="154" dominant-baseline="middle">CPOL=0</text>
+<line class="l" x1="210" y1="166" x2="240" y2="166"/>
+<line class="l" x1="240" y1="166" x2="240" y2="136"/>
+<line class="l" x1="240" y1="136" x2="280" y2="136"/>
+<line class="l" x1="280" y1="136" x2="280" y2="166"/>
+<line class="l" x1="280" y1="166" x2="320" y2="166"/>
+<line class="l" x1="320" y1="166" x2="320" y2="136"/>
+<line class="l" x1="320" y1="136" x2="360" y2="136"/>
+<line class="l" x1="360" y1="136" x2="360" y2="166"/>
+<line class="l" x1="360" y1="166" x2="400" y2="166"/>
+<circle class="bf" cx="280" cy="151" r="4"/>
+<circle class="bf" cx="360" cy="151" r="4"/>
+<text class="ta" x="420" y="154" dominant-baseline="middle">空闲低，第二个（下降）沿采样</text>
+<text class="ts" x="40" y="224" dominant-baseline="middle">模式 2</text>
+<text class="ts" x="130" y="224" dominant-baseline="middle">CPOL=1</text>
+<line class="l" x1="210" y1="206" x2="240" y2="206"/>
+<line class="l" x1="240" y1="206" x2="240" y2="236"/>
+<line class="l" x1="240" y1="236" x2="280" y2="236"/>
+<line class="l" x1="280" y1="236" x2="280" y2="206"/>
+<line class="l" x1="280" y1="206" x2="320" y2="206"/>
+<line class="l" x1="320" y1="206" x2="320" y2="236"/>
+<line class="l" x1="320" y1="236" x2="360" y2="236"/>
+<line class="l" x1="360" y1="236" x2="360" y2="206"/>
+<line class="l" x1="360" y1="206" x2="400" y2="206"/>
+<circle class="bf" cx="240" cy="221" r="4"/>
+<circle class="bf" cx="320" cy="221" r="4"/>
+<text class="ta" x="420" y="224" dominant-baseline="middle">空闲高，第一个（下降）沿采样</text>
+<text class="ts" x="40" y="294" dominant-baseline="middle">模式 3</text>
+<text class="ts" x="130" y="294" dominant-baseline="middle">CPOL=1</text>
+<line class="l" x1="210" y1="276" x2="240" y2="276"/>
+<line class="l" x1="240" y1="276" x2="240" y2="306"/>
+<line class="l" x1="240" y1="306" x2="280" y2="306"/>
+<line class="l" x1="280" y1="306" x2="280" y2="276"/>
+<line class="l" x1="280" y1="276" x2="320" y2="276"/>
+<line class="l" x1="320" y1="276" x2="320" y2="306"/>
+<line class="l" x1="320" y1="306" x2="360" y2="306"/>
+<line class="l" x1="360" y1="306" x2="360" y2="276"/>
+<line class="l" x1="360" y1="276" x2="400" y2="276"/>
+<circle class="bf" cx="280" cy="291" r="4"/>
+<circle class="bf" cx="360" cy="291" r="4"/>
+<text class="ta" x="420" y="294" dominant-baseline="middle">空闲高，第二个（上升）沿采样</text>
+</svg>
+<figcaption>图 2：实心点是采样时刻。接错模式的典型现象是数据整体错一位，或读回来全是 0x00 / 0xFF</figcaption>
+</figure>'''
+
+FIG_LP_MODES = '''<figure class="fig">
+<svg viewBox="0 0 760 310" class="dg" role="img" aria-label="图 2：四级低功耗模式关掉的东西与唤醒代价">
+<text class="th" x="380" y="30" text-anchor="middle">越省电，关掉的越多，醒来的代价越大</text>
+<rect class="b2" x="40" y="56" width="680" height="40" rx="9"/>
+<text class="tb" x="120" y="76" text-anchor="middle" dominant-baseline="middle">Run</text>
+<text class="ts" x="430" y="76" text-anchor="middle" dominant-baseline="middle">全速运行 · 毫安到几十毫安 · 无需唤醒</text>
+<rect class="b1" x="80" y="104" width="640" height="40" rx="9"/>
+<text class="tb" x="150" y="124" text-anchor="middle" dominant-baseline="middle">Sleep</text>
+<text class="ts" x="450" y="124" text-anchor="middle" dominant-baseline="middle">只停 CPU，外设全在 · 毫安级 · 任意中断立即唤醒</text>
+<rect class="b3" x="120" y="152" width="600" height="40" rx="9"/>
+<text class="tb" x="190" y="172" text-anchor="middle" dominant-baseline="middle">Stop</text>
+<text class="ts" x="470" y="172" text-anchor="middle" dominant-baseline="middle">关主时钟，RAM 和寄存器还在 · 微安级 · 醒来要重配时钟</text>
+<rect class="b4" x="160" y="200" width="560" height="40" rx="9"/>
+<text class="tb" x="230" y="220" text-anchor="middle" dominant-baseline="middle">Standby</text>
+<text class="ts" x="490" y="220" text-anchor="middle" dominant-baseline="middle">只剩备份域 · 亚微安级 · 醒来等于复位，RAM 全丢</text>
+<rect class="bg" x="40" y="256" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="274" text-anchor="middle" dominant-baseline="middle">选哪一级看两个数：醒来的频率，和醒来需要恢复多少东西</text>
+<text class="ts" x="380" y="292" text-anchor="middle" dominant-baseline="middle">秒级醒一次用 Stop；小时级醒一次才值得用 Standby，否则恢复的开销反而更费电</text>
+</svg>
+<figcaption>图 2：四级低功耗。往下每走一级省一个数量级，但要恢复的东西也多一层</figcaption>
+</figure>'''
+
+FIG_AB_SLOT = '''<figure class="fig">
+<svg viewBox="0 0 760 320" class="dg" role="img" aria-label="图 2：双页轮换写入在任何时刻掉电都能回退到上一份有效数据">
+<text class="th" x="380" y="30" text-anchor="middle">双页轮换：任何时刻掉电都还有一份好的</text>
+<text class="ts" x="40" y="86" dominant-baseline="middle">页 A</text>
+<rect class="b2" x="120" y="66" width="260" height="40" rx="8"/>
+<text class="ts" x="250" y="86" text-anchor="middle" dominant-baseline="middle">seq=7 · CRC 正确</text>
+<rect class="bg" x="400" y="66" width="260" height="40" rx="8"/>
+<text class="ts" x="530" y="86" text-anchor="middle" dominant-baseline="middle">保持不动</text>
+<text class="ts" x="40" y="156" dominant-baseline="middle">页 B</text>
+<rect class="bg" x="120" y="136" width="260" height="40" rx="8"/>
+<text class="ts" x="250" y="156" text-anchor="middle" dominant-baseline="middle">seq=6 · 旧数据</text>
+<rect class="b3" x="400" y="136" width="260" height="40" rx="8"/>
+<text class="ts" x="530" y="156" text-anchor="middle" dominant-baseline="middle">擦除后写 seq=8，最后写 CRC</text>
+<line class="la" x1="380" y1="156" x2="398" y2="156" marker-end="url(#arr-a)"/>
+<line class="ld" x1="530" y1="110" x2="530" y2="132"/>
+<text class="ts" x="40" y="222" dominant-baseline="middle">掉电时</text>
+<rect class="b1" x="120" y="202" width="260" height="40" rx="8"/>
+<text class="ts" x="250" y="222" text-anchor="middle" dominant-baseline="middle">A 完好 → 用 A（seq=7）</text>
+<rect class="b1" x="400" y="202" width="260" height="40" rx="8"/>
+<text class="ts" x="530" y="222" text-anchor="middle" dominant-baseline="middle">B 的 CRC 没写完 → 直接丢弃</text>
+<rect class="bg" x="40" y="258" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="276" text-anchor="middle" dominant-baseline="middle">关键是写入顺序：数据先写，CRC 最后写——CRC 就是这一页的「提交标记」</text>
+<text class="ts" x="380" y="294" text-anchor="middle" dominant-baseline="middle">读取时选 CRC 正确且 seq 最大的那一页，永远不会读到写了一半的内容</text>
+</svg>
+<figcaption>图 2：和数据库的两阶段提交是同一个思路——先写内容，最后一步才让它生效</figcaption>
+</figure>'''
+
+FIG_BLOCKING = '''<figure class="fig">
+<svg viewBox="0 0 760 300" class="dg" role="img" aria-label="图 2：阻塞延时与时间戳轮询在同一条时间轴上的差别">
+<text class="th" x="380" y="30" text-anchor="middle">一个 delay 能把整条主循环拖垮</text>
+<text class="ts" x="40" y="84" dominant-baseline="middle">阻塞写法</text>
+<rect class="b2" x="140" y="66" width="60" height="34" rx="6"/>
+<text class="ts" x="170" y="83" text-anchor="middle" dominant-baseline="middle">按键</text>
+<rect class="b4" x="200" y="66" width="340" height="34" rx="6"/>
+<text class="ts" x="370" y="83" text-anchor="middle" dominant-baseline="middle">delay_ms(100) 什么都不干</text>
+<rect class="b2" x="540" y="66" width="60" height="34" rx="6"/>
+<text class="ts" x="570" y="83" text-anchor="middle" dominant-baseline="middle">显示</text>
+<rect class="b2" x="600" y="66" width="60" height="34" rx="6"/>
+<text class="ts" x="630" y="83" text-anchor="middle" dominant-baseline="middle">串口</text>
+<text class="ta" x="370" y="118" text-anchor="middle">这 100 ms 里按键按了也看不到，串口来了也接不住</text>
+<text class="ts" x="40" y="174" dominant-baseline="middle">时间戳写法</text>
+<rect class="b2" x="140" y="156" width="52" height="34" rx="6"/>
+<text class="ts" x="166" y="173" text-anchor="middle" dominant-baseline="middle">按键</text>
+<rect class="b1" x="196" y="156" width="52" height="34" rx="6"/>
+<text class="ts" x="222" y="173" text-anchor="middle" dominant-baseline="middle">显示</text>
+<rect class="b3" x="252" y="156" width="52" height="34" rx="6"/>
+<text class="ts" x="278" y="173" text-anchor="middle" dominant-baseline="middle">串口</text>
+<rect class="b2" x="308" y="156" width="52" height="34" rx="6"/>
+<text class="ts" x="334" y="173" text-anchor="middle" dominant-baseline="middle">按键</text>
+<rect class="b1" x="364" y="156" width="52" height="34" rx="6"/>
+<text class="ts" x="390" y="173" text-anchor="middle" dominant-baseline="middle">显示</text>
+<rect class="b3" x="420" y="156" width="52" height="34" rx="6"/>
+<text class="ts" x="446" y="173" text-anchor="middle" dominant-baseline="middle">串口</text>
+<rect class="b2" x="476" y="156" width="52" height="34" rx="6"/>
+<text class="ts" x="502" y="173" text-anchor="middle" dominant-baseline="middle">按键</text>
+<rect class="b1" x="532" y="156" width="52" height="34" rx="6"/>
+<text class="ts" x="558" y="173" text-anchor="middle" dominant-baseline="middle">显示</text>
+<rect class="b3" x="588" y="156" width="52" height="34" rx="6"/>
+<text class="ts" x="614" y="173" text-anchor="middle" dominant-baseline="middle">串口</text>
+<text class="ta" x="390" y="208" text-anchor="middle">每一轮都很短，三件事看起来就是同时在跑</text>
+<rect class="bg" x="40" y="236" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="254" text-anchor="middle" dominant-baseline="middle">改法只有一句：把「等 100 ms」换成「看看够不够 100 ms 了」</text>
+<text class="ts" x="380" y="272" text-anchor="middle" dominant-baseline="middle">主循环一轮的时间决定了系统的响应上限——任何一个阻塞都会写进这个数</text>
+</svg>
+<figcaption>图 2：两种写法做的事一样多，差别只在主循环一轮要跑多久</figcaption>
+</figure>'''
+
+FIG_PRIO_INVERT = '''<figure class="fig">
+<svg viewBox="0 0 760 320" class="dg" role="img" aria-label="图 2：优先级反转的发生过程与优先级继承的修复效果">
+<text class="th" x="380" y="30" text-anchor="middle">优先级反转：高任务被中任务间接挡住</text>
+<text class="ts" x="40" y="80" dominant-baseline="middle">无继承</text>
+<rect class="b1" x="130" y="62" width="110" height="32" rx="6"/>
+<text class="ts" x="185" y="78" text-anchor="middle" dominant-baseline="middle">低：拿到锁</text>
+<rect class="b3" x="240" y="62" width="200" height="32" rx="6"/>
+<text class="ts" x="340" y="78" text-anchor="middle" dominant-baseline="middle">中：抢占，长时间占 CPU</text>
+<rect class="b1" x="440" y="62" width="90" height="32" rx="6"/>
+<text class="ts" x="485" y="78" text-anchor="middle" dominant-baseline="middle">低：放锁</text>
+<rect class="b4" x="530" y="62" width="130" height="32" rx="6"/>
+<text class="ts" x="595" y="78" text-anchor="middle" dominant-baseline="middle">高：终于能跑</text>
+<line class="ld" x1="240" y1="52" x2="240" y2="104"/>
+<text class="ta" x="240" y="44" text-anchor="middle">高任务在这里就绪了</text>
+<text class="ts" x="400" y="120" text-anchor="middle">高任务白等了整整一个中任务的时间</text>
+<text class="ts" x="40" y="180" dominant-baseline="middle">有继承</text>
+<rect class="b1" x="130" y="162" width="110" height="32" rx="6"/>
+<text class="ts" x="185" y="178" text-anchor="middle" dominant-baseline="middle">低：拿到锁</text>
+<rect class="b2" x="240" y="162" width="150" height="32" rx="6"/>
+<text class="ts" x="315" y="178" text-anchor="middle" dominant-baseline="middle">低：临时升到高优先级</text>
+<rect class="b4" x="390" y="162" width="130" height="32" rx="6"/>
+<text class="ts" x="455" y="178" text-anchor="middle" dominant-baseline="middle">高：拿到锁开跑</text>
+<rect class="b3" x="520" y="162" width="140" height="32" rx="6"/>
+<text class="ts" x="590" y="178" text-anchor="middle" dominant-baseline="middle">中：这时才轮到它</text>
+<line class="ld" x1="240" y1="152" x2="240" y2="204"/>
+<text class="ts" x="400" y="220" text-anchor="middle">低任务被「顶」上去，中任务抢不走，锁很快就还回来了</text>
+<rect class="bg" x="40" y="248" width="680" height="62" rx="9"/>
+<text class="ts" x="380" y="266" text-anchor="middle" dominant-baseline="middle">用 xSemaphoreCreateMutex() 而不是 Binary Semaphore，才有优先级继承</text>
+<text class="ts" x="380" y="284" text-anchor="middle" dominant-baseline="middle">继承只是兜底：真正的解法是缩短临界区，持锁时绝不做耗时操作</text>
+<text class="ts" x="380" y="302" text-anchor="middle" dominant-baseline="middle">更彻底的办法是把资源收敛到一个任务，别人通过队列请求，根本不抢锁</text>
+</svg>
+<figcaption>图 2：同样三个任务，有没有优先级继承，高优先级任务的延迟差一整个中任务</figcaption>
+</figure>'''
+
 write(
     'periph/adc-dma', '进阶', ['STM32', 'ADC', 'DMA', '采样', '参考电压'],
     'ADC 与 DMA 采样：分辨率、参考电压、采样时间与转换时间的关系，以及多通道循环采样的正确配置。',
@@ -19,7 +245,19 @@ write(
         ('## 二、采样时间不是越快越好',
          'ADC 内部有采样电容，需要时间通过信号源阻抗充电。源阻抗 10 kΩ 与 1 kΩ 所需采样时间完全不同。\n\n'
          '```c\nhadc.Init.SamplingTime = ADC_SAMPLETIME_71CYCLES_5;\n```\n\n'
-         '读数跳动大、随通道变化偏移时，先增大采样时间，再考虑加跟随器。'),
+         '读数跳动大、随通道变化偏移时，先增大采样时间，再考虑加跟随器。\n\n'
+         + FIG_SAMPLE_HOLD + '\n\n'
+         'ADC 不是「瞬间读一下电压」，而是先合上开关，让信号源通过 Rs 给内部采样电容 Cs 充电，充到位了再断开开关去量化。所以**采样时间不够 = 电容没充满 = 读数偏低**。\n\n'
+         '要充到 12 位精度（误差小于半个 LSB），大约需要 9 个时间常数：\n\n'
+         '```text\n'
+         'τ = (Rs + Ron) × Cs，F1 的 Cs 约 8 pF、Ron 约 1 kΩ\n'
+         'Rs = 1 kΩ   → τ ≈ 16 ns  → 需要约 0.15 µs\n'
+         'Rs = 10 kΩ  → τ ≈ 88 ns  → 需要约 0.8 µs\n'
+         'Rs = 100 kΩ → τ ≈ 808 ns → 需要约 7.3 µs\n'
+         '```\n\n'
+         '源阻抗每涨十倍，需要的采样时间也涨十倍。所以手册会给一个「最大允许源阻抗」，超过它之后无论采样时间设多长都不保证精度——这时要加**运放跟随器**把阻抗降下来。\n\n'
+         '> [!WARNING] 多通道扫描时偏移会「串台」\n'
+         '> 采样电容是所有通道共用的。上一个通道的残留电荷没放干净就会影响下一个通道，表现为「单独读某个通道是准的，一起扫就偏」。办法是把高阻通道的采样时间单独加长，或者在它前后各插一个接地的哑通道。'),
         ('## 三、多通道 DMA 循环采样',
          '配置要点：\n\n'
          '- 扫描模式开启，按 Rank 顺序排列通道；\n'
@@ -82,7 +320,19 @@ write(
         ('## 三、SPI 的四种模式',
          '| 模式 | CPOL | CPHA | 采样边沿 |\n| --- | --- | --- | --- |\n'
          '| 0 | 0 | 0 | 上升沿 |\n| 1 | 0 | 1 | 下降沿 |\n| 2 | 1 | 0 | 下降沿 |\n| 3 | 1 | 1 | 上升沿 |\n\n'
-         '从机 datasheet 会标明模式。用逻辑分析仪看 SCK 空闲电平和采样边沿，能快速确认。'),
+         '从机 datasheet 会标明模式。用逻辑分析仪看 SCK 空闲电平和采样边沿，能快速确认。\n\n'
+         + FIG_SPI_MODES + '\n\n'
+         '两个参数各管一件事，分开记就不会混：\n\n'
+         '- **CPOL** 决定 SCK **空闲时**停在高还是低。逻辑分析仪上一看便知——片选拉低之后、第一个脉冲之前，SCK 是什么电平。\n'
+         '- **CPHA** 决定在**第几个边沿**采样。CPHA=0 采第一个沿，CPHA=1 采第二个沿。\n\n'
+         '「第一个沿」在 CPOL=0 时是上升沿、CPOL=1 时是下降沿，这就是为什么模式 0 和模式 3 都在上升沿采样，而两者空闲电平相反。**别背那张边沿表，记住上面两句就够了。**\n\n'
+         '模式接错的现象很好认：\n\n'
+         '| 现象 | 多半是 |\n| --- | --- |\n'
+         '| 数据整体错一位（0x55 读成 0xAA） | CPHA 错了，采样差半个时钟 |\n'
+         '| 读回来全是 0x00 或 0xFF | CPOL 错，或 CS 没拉低、MISO 没接 |\n'
+         '| 低速能读、提速就错 | 模式是对的，问题在走线太长或边沿太软 |\n\n'
+         '> [!TIP] 不确定就四种都试一遍\n'
+         '> SPI 一共只有四种模式。写个循环把 0~3 轮一遍、每次读一下器件 ID，比反复核对手册时序图快得多，读到正确 ID 的那个就是对的。'),
         ('## 四、总线锁死与恢复',
          'I2C 从机在传输中途复位，可能把 SDA 一直拉低，总线锁死。恢复步骤：\n\n'
          '1. 先释放 SDA/SCL（改为输入或开漏高）；\n'
@@ -131,13 +381,36 @@ write(
          'RTC 用 LSI 时，_day_ 累计误差可能达到几分钟；做时间戳时必须用 LSE 或定期校时。'),
         ('## 二、看门狗不是复位按钮',
          '独立看门狗（IWDG）由 LSI 驱动，一旦启动只能靠复位关闭。窗口看门狗（WWDG）要求在特定时间窗口内喂狗，能发现“跑得太快”或“卡在某处”。\n\n'
-         '> [!CAUTION] 别在主循环里无脑喂狗\n> 卡死在某个任务里仍能喂狗时，看门狗失去意义。应在确认关键任务都完成后再喂，或由多个任务共同“签到”。'),
+         '> [!CAUTION] 别在主循环里无脑喂狗\n> 卡死在某个任务里仍能喂狗时，看门狗失去意义。应在确认关键任务都完成后再喂，或由多个任务共同“签到”。\n\n'
+         '「共同签到」具体怎么写：每个关键任务跑完一轮就置一个 bit，喂狗的地方检查这些 bit 是否都置上了，全到齐才喂，然后清零重来。\n\n'
+         '```c\n'
+         '#define TASK_ALL  (BIT_SENSOR | BIT_COMM | BIT_CTRL)\n'
+         'volatile uint32_t alive;        // 各任务跑完一轮就 alive |= BIT_xxx\n'
+         'if ((alive & TASK_ALL) == TASK_ALL) {\n'
+         '    HAL_IWDG_Refresh(&hiwdg);\n'
+         '    alive = 0;\n'
+         '}\n'
+         '```\n\n'
+         '这样任何一个任务卡住，狗都喂不上，系统会复位——这才是看门狗该有的效果。\n\n'
+         '超时时间怎么定：取**正常情况下最慢一轮的 2~3 倍**。定太短会在偶尔的长耗时操作（擦 Flash、长距离通信重试）时误复位；定太长则故障后迟迟不恢复。IWDG 由 LSI 驱动，而 LSI 的频率误差可能有 ±50%，所以余量要留够，别卡着算。\n\n'
+         '> [!TIP] 复位原因要记下来\n'
+         '> RCC 的复位标志寄存器能区分上电复位、引脚复位和看门狗复位。启动时读一次、存进日志再清掉，现场出问题时就能知道「到底是断电了还是被狗咬了」——这两者的排查方向完全不同。'),
         ('## 三、几种低功耗模式',
          '| 模式 | 保持内容 | 唤醒源 | 典型电流 |\n| --- | --- | --- | --- |\n'
          '| Sleep | 全部 RAM/寄存器 | 任意中断 | 毫安级 |\n'
          '| Stop | RAM/寄存器，时钟关闭 | 外部中断、RTC | 微安～几十微安 |\n'
          '| Standby | 仅备份域/RTC | RTC 闹钟、WKUP 引脚 | 亚微安级 |\n\n'
-         '具体数值以芯片数据手册为准。'),
+         '具体数值以芯片数据手册为准。\n\n'
+         + FIG_LP_MODES + '\n\n'
+         '选哪一级不是「越省越好」，要算一笔**总账**：醒来一次的恢复开销，乘以醒来的频率。\n\n'
+         '```text\n'
+         '设 Stop 模式 20 µA，Standby 2 µA，差 18 µA\n'
+         '从 Standby 醒来等于复位，要重新初始化全部外设，按 50 ms × 10 mA 估\n'
+         '一次恢复多花的电量 ≈ 0.5 mA·ms\n'
+         '省下的 18 µA 要攒够这笔开销，需要约 28 秒\n'
+         '```\n\n'
+         '也就是说：**醒来间隔短于半分钟，用 Standby 反而更费电**。秒级唤醒的场合（比如每 5 秒采一次传感器）应该用 Stop——RAM 和寄存器都还在，醒来只要重配时钟，几百微秒就能接着干活。\n\n'
+         'Standby 真正的用武之地是**小时级甚至天级**的唤醒：数据记录仪每小时记一次、遥控器放着不动等按键。这些场合恢复开销摊得足够薄，亚微安的静态电流才真正决定电池寿命。'),
         ('## 四、唤醒后要恢复什么',
          'Stop 模式下通常从断点继续执行；Standby 唤醒相当于复位，程序从头执行。因此：\n\n'
          '- 要把「上次为什么唤醒」写进备份寄存器；\n'
@@ -192,14 +465,45 @@ write(
          '2. 新数据写到序号更大的页；\n'
          '3. 页满时擦除旧页并写入；\n'
          '4. 读区时校验 CRC，失败则回退到另一页。\n\n'
-         '这样即使写到一半掉电，另一页仍有上一份有效数据。'),
+         '这样即使写到一半掉电，另一页仍有上一份有效数据。\n\n'
+         + FIG_AB_SLOT + '\n\n'
+         '这套方案能成立，全靠一条**写入顺序**：数据先写，CRC 最后写。\n\n'
+         'CRC 在这里不只是「校验数据有没有坏」，它还是这一页的**提交标记**——写完 CRC 之前，这一页在读取逻辑眼里就是无效的。所以不管掉电发生在擦除中、写数据中还是写 CRC 中，结果都一样：新页无效，旧页完好，系统回退到上一份参数。\n\n'
+         '读取逻辑也就几行：\n\n'
+         '```c\n'
+         '// 两页都校验 CRC，在有效的里面挑 seq 最大的\n'
+         'if (ok_a && ok_b) use = (seq_a > seq_b) ? A : B;\n'
+         'else if (ok_a)    use = A;\n'
+         'else if (ok_b)    use = B;\n'
+         'else              use_defaults();   // 两页都坏，回出厂值\n'
+         '```\n\n'
+         '> [!IMPORTANT] seq 要处理回绕\n'
+         '> 直接比大小，在 seq 溢出回到 0 时会判错。要么把 seq 设得足够宽（32 位，按每分钟写一次能用八千年），要么比较时用 `(int32_t)(seq_a - seq_b) > 0` 这种差值写法。\n\n'
+         '这个思路和数据库的两阶段提交是一回事：**先把内容准备好，最后一个原子动作让它生效。**'),
         ('## 三、磨损均衡',
          '假设某参数每秒写一次，Flash 标称 1 万次擦写：单页只能撑约 3 小时。\n\n'
          '对策：\n\n'
          '- 把参数分散到多个槽位轮询写；\n'
          '- 只在值真正变化时写；\n'
          '- 高频变化的值先在 RAM 累积，低频落盘；\n'
-         '- 确实需要高频记录时改用 FRAM。'),
+         '- 确实需要高频记录时改用 FRAM。\n\n'
+         '把寿命算成具体时间，就知道该用哪条对策：\n\n'
+         '```text\n'
+         '单页 1 万次擦写：\n'
+         '  每秒写一次   → 10000 秒 ≈ 2.8 小时\n'
+         '  每分钟写一次 → 10000 分 ≈ 7 天\n'
+         '  每小时写一次 → 10000 时 ≈ 14 个月\n'
+         '轮换 16 个槽位后，寿命各乘 16：每分钟写一次能撑约 110 天\n'
+         '```\n\n'
+         '光靠轮换还不够。**最有效的一条是「只在值真正变化时写」**——大多数参数其实很少变，加一句比较就能把写入次数降一两个数量级：\n\n'
+         '```c\n'
+         'if (memcmp(&new_cfg, &cur_cfg, sizeof(cfg_t)) != 0) {\n'
+         '    save_config(&new_cfg);      // 只有真的变了才写\n'
+         '}\n'
+         '```\n\n'
+         '真正高频的数据（比如每秒都在跳的运行时长、累计电量）不该直接落 Flash。常见做法是**在 RAM 里累加，定时或在掉电中断里落盘一次**：接一个大电容，检测到电源跌落就触发中断，趁电容的余电把最后一笔写进去。\n\n'
+         '> [!TIP] FRAM 值不值得换\n'
+         '> FRAM 的擦写寿命在 10^12 次量级，按每秒写一次能用三万年，而且按字节写、不用擦除页。代价是容量小、单价高。判断标准很简单：**如果算出来的 Flash 寿命撑不过产品设计寿命，就别想着用软件绕，直接换器件。**'),
         ('## 四、日志与掉电',
          '日志写入要包含时间戳、序号与校验。掉电后从最后一条完整记录恢复。\n\n'
          '不要用「写一半的结构体」作为有效数据；每条记录都应是自描述、可校验的最小单元。'),
@@ -242,7 +546,12 @@ write(
          '最基础的 `while(1) { task1(); task2(); }` 能跑，但一旦某个任务里有 `delay_ms(100)`，其他任务就被迫等 100 ms。\n\n'
          '改进思路：把「等待」改成「记录时间戳」：\n\n'
          '```c\nif (tick_ms - last_key_tick >= 10) {\n    last_key_tick = tick_ms;\n    key_scan();\n}\n```\n\n'
-         ' tick 由定时器中断提供，主循环只判断时间是否到。'),
+         ' tick 由定时器中断提供，主循环只判断时间是否到。\n\n'
+         + FIG_BLOCKING + '\n\n'
+         '两种写法做的事情一样多，差别只在**主循环一轮要跑多久**。上面那条时间轴里，`delay_ms(100)` 把一轮拉长到 100 ms 以上，于是：按键在这段时间里按下又松开，程序完全不知道；串口来了几十个字节，缓冲区满了就丢。\n\n'
+         '**主循环一轮的最长时间，就是整个系统的响应上限。** 这个数值得专门测一下：在循环开头翻转一个空闲 IO，用示波器量它的周期，最慢的那一轮一目了然。一般要控制在 10 ms 以内，按键和显示才跟手。\n\n'
+         '> [!TIP] 时间戳比较要防回绕\n'
+         '> `if (tick_ms - last >= 10)` 这种写法是对的——无符号数做减法，`tick_ms` 回绕时差值依然正确。写成 `if (tick_ms >= last + 10)` 就会在回绕时出错，现象是「连续跑了几十天之后某个任务不动了」。这类 bug 在实验室基本测不出来。'),
         ('## 二、事件标志与状态机',
          '中断只置事件位，主循环按状态机处理：\n\n'
          '- `EV_KEY_DOWN`：按键事件；\n'
@@ -312,7 +621,16 @@ write(
          '解法：\n\n'
          '- 使用带**优先级继承**的互斥量（`xSemaphoreCreateMutex()`）；\n'
          '- 缩短临界区，不要在持锁时做耗时操作；\n'
-         '- 用队列把资源访问收敛到一个任务，彻底避免多任务抢锁。'),
+         '- 用队列把资源访问收敛到一个任务，彻底避免多任务抢锁。\n\n'
+         + FIG_PRIO_INVERT + '\n\n'
+         '它叫「反转」，是因为结果看起来像优先级被颠倒了：**高优先级任务实际上在等一个和它毫无关系的中优先级任务**。低任务拿着锁，高任务等锁，而中任务既不碰锁也不理会高任务，就这么一直占着 CPU。\n\n'
+         '优先级继承的做法是：高任务来等锁时，**把持锁的低任务临时提到同样的优先级**。这样中任务抢不走 CPU，低任务很快跑完临界区把锁还出来，高任务的等待就被压缩成「一个临界区」的长度。\n\n'
+         '> [!WARNING] 只有 Mutex 有继承，二值信号量没有\n'
+         '> FreeRTOS 里 `xSemaphoreCreateBinary()` 和 `xSemaphoreCreateMutex()` 用起来几乎一样，但只有后者带优先级继承。拿二值信号量当互斥锁使，代码能跑，反转照样发生——而且只在特定时序下才出现，极难复现。\n\n'
+         '不过继承只是**兜底**，不是解法。真正该做的是两件事：\n\n'
+         '1. **缩短临界区**。持锁时只做必要的几行，绝不在里面打印日志、延时，或者去等另一个锁。\n'
+         '2. **收敛资源**。让一个任务独占 I2C，其他任务通过队列发请求——没有竞争就没有反转，顺带也解决了总线的并发访问问题。\n\n'
+         '第 2 条在实践中最省心：少一类锁，就少一整类难复现的时序 bug。'),
         ('## 四、时间与节拍',
          'FreeRTOS 的 `configTICK_RATE_HZ` 决定系统节拍，常见 1000 Hz。`vTaskDelay(pdMS_TO_TICKS(10))` 是相对延时，会因调度抖动累积误差。\n\n'
          '周期性任务用 `xTaskGetTickCount()` 记录目标时刻，计算绝对延时，能避免漂移。'),
