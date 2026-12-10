@@ -59,6 +59,60 @@ hadc.Init.SamplingTime = ADC_SAMPLETIME_71CYCLES_5;
 
 读数跳动大、随通道变化偏移时，先增大采样时间，再考虑加跟随器。
 
+<figure class="fig">
+<svg viewBox="0 0 760 320" class="dg" role="img" aria-label="图 2：源阻抗与采样电容决定了采样时间要留多久">
+<text class="th" x="380" y="30" text-anchor="middle">采样时间够不够，取决于源阻抗</text>
+<text class="ts" x="46" y="90" dominant-baseline="middle">信号源</text>
+<line class="l" x1="106" y1="90" x2="150" y2="90"/>
+<rect class="b1" x="150" y="76" width="70" height="28" rx="6"/>
+<text class="ts" x="185" y="90" text-anchor="middle" dominant-baseline="middle">Rs</text>
+<line class="l" x1="220" y1="90" x2="280" y2="90"/>
+<rect class="b3" x="280" y="76" width="80" height="28" rx="6"/>
+<text class="ts" x="320" y="90" text-anchor="middle" dominant-baseline="middle">采样开关</text>
+<line class="l" x1="360" y1="90" x2="420" y2="90"/>
+<circle class="bf" cx="420" cy="90" r="4"/>
+<line class="l" x1="420" y1="90" x2="470" y2="90"/>
+<rect class="b2" x="470" y="76" width="90" height="28" rx="6"/>
+<text class="ts" x="515" y="90" text-anchor="middle" dominant-baseline="middle">ADC 内核</text>
+<line class="l" x1="420" y1="90" x2="420" y2="118"/>
+<rect class="b5" x="386" y="118" width="68" height="26" rx="6"/>
+<text class="ts" x="420" y="131" text-anchor="middle" dominant-baseline="middle">Cs</text>
+<line class="l" x1="420" y1="144" x2="420" y2="164"/>
+<line class="l" x1="400" y1="164" x2="440" y2="164"/>
+<line class="l" x1="407" y1="170" x2="433" y2="170"/>
+<text class="ts" x="40" y="214" dominant-baseline="middle">Cs 电压</text>
+<line class="ld" x1="130" y1="196" x2="660" y2="196"/>
+<text class="ts" x="668" y="196" dominant-baseline="middle">目标值</text>
+<line class="l" x1="130" y1="256" x2="190" y2="226"/>
+<line class="l" x1="190" y1="226" x2="250" y2="208"/>
+<line class="l" x1="250" y1="208" x2="340" y2="199"/>
+<line class="l" x1="340" y1="199" x2="660" y2="196"/>
+<line class="ld" x1="250" y1="188" x2="250" y2="268"/>
+<text class="ts" x="250" y="282" text-anchor="middle">采样时间太短，这里就截断了</text>
+<line class="ld" x1="430" y1="188" x2="430" y2="268"/>
+<text class="ta" x="430" y="282" text-anchor="middle">留够时间，误差才可忽略</text>
+<rect class="bg" x="40" y="292" width="680" height="24" rx="9"/>
+<text class="ts" x="380" y="304" text-anchor="middle" dominant-baseline="middle">要充到 12 位精度（半个 LSB），需要约 9 个时间常数 τ = (Rs + Ron) × Cs</text>
+</svg>
+<figcaption>图 2：ADC 不是「瞬间读一下」，而是先给内部电容充电。源阻抗越大，这一步越慢</figcaption>
+</figure>
+
+ADC 不是「瞬间读一下电压」，而是先合上开关，让信号源通过 Rs 给内部采样电容 Cs 充电，充到位了再断开开关去量化。所以**采样时间不够 = 电容没充满 = 读数偏低**。
+
+要充到 12 位精度（误差小于半个 LSB），大约需要 9 个时间常数：
+
+```text
+τ = (Rs + Ron) × Cs，F1 的 Cs 约 8 pF、Ron 约 1 kΩ
+Rs = 1 kΩ   → τ ≈ 16 ns  → 需要约 0.15 µs
+Rs = 10 kΩ  → τ ≈ 88 ns  → 需要约 0.8 µs
+Rs = 100 kΩ → τ ≈ 808 ns → 需要约 7.3 µs
+```
+
+源阻抗每涨十倍，需要的采样时间也涨十倍。所以手册会给一个「最大允许源阻抗」，超过它之后无论采样时间设多长都不保证精度——这时要加**运放跟随器**把阻抗降下来。
+
+> [!WARNING] 多通道扫描时偏移会「串台」
+> 采样电容是所有通道共用的。上一个通道的残留电荷没放干净就会影响下一个通道，表现为「单独读某个通道是准的，一起扫就偏」。办法是把高阻通道的采样时间单独加长，或者在它前后各插一个接地的哑通道。
+
 ## 三、多通道 DMA 循环采样
 
 配置要点：

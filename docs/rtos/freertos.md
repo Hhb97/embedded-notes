@@ -71,6 +71,54 @@ xTaskCreate(sensor_task, "sensor", 256, NULL, 3, NULL);
 - 缩短临界区，不要在持锁时做耗时操作；
 - 用队列把资源访问收敛到一个任务，彻底避免多任务抢锁。
 
+<figure class="fig">
+<svg viewBox="0 0 760 320" class="dg" role="img" aria-label="图 2：优先级反转的发生过程与优先级继承的修复效果">
+<text class="th" x="380" y="30" text-anchor="middle">优先级反转：高任务被中任务间接挡住</text>
+<text class="ts" x="40" y="80" dominant-baseline="middle">无继承</text>
+<rect class="b1" x="130" y="62" width="110" height="32" rx="6"/>
+<text class="ts" x="185" y="78" text-anchor="middle" dominant-baseline="middle">低：拿到锁</text>
+<rect class="b3" x="240" y="62" width="200" height="32" rx="6"/>
+<text class="ts" x="340" y="78" text-anchor="middle" dominant-baseline="middle">中：抢占，长时间占 CPU</text>
+<rect class="b1" x="440" y="62" width="90" height="32" rx="6"/>
+<text class="ts" x="485" y="78" text-anchor="middle" dominant-baseline="middle">低：放锁</text>
+<rect class="b4" x="530" y="62" width="130" height="32" rx="6"/>
+<text class="ts" x="595" y="78" text-anchor="middle" dominant-baseline="middle">高：终于能跑</text>
+<line class="ld" x1="240" y1="52" x2="240" y2="104"/>
+<text class="ta" x="240" y="44" text-anchor="middle">高任务在这里就绪了</text>
+<text class="ts" x="400" y="120" text-anchor="middle">高任务白等了整整一个中任务的时间</text>
+<text class="ts" x="40" y="180" dominant-baseline="middle">有继承</text>
+<rect class="b1" x="130" y="162" width="110" height="32" rx="6"/>
+<text class="ts" x="185" y="178" text-anchor="middle" dominant-baseline="middle">低：拿到锁</text>
+<rect class="b2" x="240" y="162" width="150" height="32" rx="6"/>
+<text class="ts" x="315" y="178" text-anchor="middle" dominant-baseline="middle">低：临时升到高优先级</text>
+<rect class="b4" x="390" y="162" width="130" height="32" rx="6"/>
+<text class="ts" x="455" y="178" text-anchor="middle" dominant-baseline="middle">高：拿到锁开跑</text>
+<rect class="b3" x="520" y="162" width="140" height="32" rx="6"/>
+<text class="ts" x="590" y="178" text-anchor="middle" dominant-baseline="middle">中：这时才轮到它</text>
+<line class="ld" x1="240" y1="152" x2="240" y2="204"/>
+<text class="ts" x="400" y="220" text-anchor="middle">低任务被「顶」上去，中任务抢不走，锁很快就还回来了</text>
+<rect class="bg" x="40" y="248" width="680" height="62" rx="9"/>
+<text class="ts" x="380" y="266" text-anchor="middle" dominant-baseline="middle">用 xSemaphoreCreateMutex() 而不是 Binary Semaphore，才有优先级继承</text>
+<text class="ts" x="380" y="284" text-anchor="middle" dominant-baseline="middle">继承只是兜底：真正的解法是缩短临界区，持锁时绝不做耗时操作</text>
+<text class="ts" x="380" y="302" text-anchor="middle" dominant-baseline="middle">更彻底的办法是把资源收敛到一个任务，别人通过队列请求，根本不抢锁</text>
+</svg>
+<figcaption>图 2：同样三个任务，有没有优先级继承，高优先级任务的延迟差一整个中任务</figcaption>
+</figure>
+
+它叫「反转」，是因为结果看起来像优先级被颠倒了：**高优先级任务实际上在等一个和它毫无关系的中优先级任务**。低任务拿着锁，高任务等锁，而中任务既不碰锁也不理会高任务，就这么一直占着 CPU。
+
+优先级继承的做法是：高任务来等锁时，**把持锁的低任务临时提到同样的优先级**。这样中任务抢不走 CPU，低任务很快跑完临界区把锁还出来，高任务的等待就被压缩成「一个临界区」的长度。
+
+> [!WARNING] 只有 Mutex 有继承，二值信号量没有
+> FreeRTOS 里 `xSemaphoreCreateBinary()` 和 `xSemaphoreCreateMutex()` 用起来几乎一样，但只有后者带优先级继承。拿二值信号量当互斥锁使，代码能跑，反转照样发生——而且只在特定时序下才出现，极难复现。
+
+不过继承只是**兜底**，不是解法。真正该做的是两件事：
+
+1. **缩短临界区**。持锁时只做必要的几行，绝不在里面打印日志、延时，或者去等另一个锁。
+2. **收敛资源**。让一个任务独占 I2C，其他任务通过队列发请求——没有竞争就没有反转，顺带也解决了总线的并发访问问题。
+
+第 2 条在实践中最省心：少一类锁，就少一整类难复现的时序 bug。
+
 ## 四、时间与节拍
 
 FreeRTOS 的 `configTICK_RATE_HZ` 决定系统节拍，常见 1000 Hz。`vTaskDelay(pdMS_TO_TICKS(10))` 是相对延时，会因调度抖动累积误差。

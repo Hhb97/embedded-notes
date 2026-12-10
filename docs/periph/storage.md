@@ -57,6 +57,52 @@ summary: 片上 Flash、外部 EEPROM 与 FRAM 的取舍：写入粒度、擦除
 
 这样即使写到一半掉电，另一页仍有上一份有效数据。
 
+<figure class="fig">
+<svg viewBox="0 0 760 320" class="dg" role="img" aria-label="图 2：双页轮换写入在任何时刻掉电都能回退到上一份有效数据">
+<text class="th" x="380" y="30" text-anchor="middle">双页轮换：任何时刻掉电都还有一份好的</text>
+<text class="ts" x="40" y="86" dominant-baseline="middle">页 A</text>
+<rect class="b2" x="120" y="66" width="260" height="40" rx="8"/>
+<text class="ts" x="250" y="86" text-anchor="middle" dominant-baseline="middle">seq=7 · CRC 正确</text>
+<rect class="bg" x="400" y="66" width="260" height="40" rx="8"/>
+<text class="ts" x="530" y="86" text-anchor="middle" dominant-baseline="middle">保持不动</text>
+<text class="ts" x="40" y="156" dominant-baseline="middle">页 B</text>
+<rect class="bg" x="120" y="136" width="260" height="40" rx="8"/>
+<text class="ts" x="250" y="156" text-anchor="middle" dominant-baseline="middle">seq=6 · 旧数据</text>
+<rect class="b3" x="400" y="136" width="260" height="40" rx="8"/>
+<text class="ts" x="530" y="156" text-anchor="middle" dominant-baseline="middle">擦除后写 seq=8，最后写 CRC</text>
+<line class="la" x1="380" y1="156" x2="398" y2="156" marker-end="url(#arr-a)"/>
+<line class="ld" x1="530" y1="110" x2="530" y2="132"/>
+<text class="ts" x="40" y="222" dominant-baseline="middle">掉电时</text>
+<rect class="b1" x="120" y="202" width="260" height="40" rx="8"/>
+<text class="ts" x="250" y="222" text-anchor="middle" dominant-baseline="middle">A 完好 → 用 A（seq=7）</text>
+<rect class="b1" x="400" y="202" width="260" height="40" rx="8"/>
+<text class="ts" x="530" y="222" text-anchor="middle" dominant-baseline="middle">B 的 CRC 没写完 → 直接丢弃</text>
+<rect class="bg" x="40" y="258" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="276" text-anchor="middle" dominant-baseline="middle">关键是写入顺序：数据先写，CRC 最后写——CRC 就是这一页的「提交标记」</text>
+<text class="ts" x="380" y="294" text-anchor="middle" dominant-baseline="middle">读取时选 CRC 正确且 seq 最大的那一页，永远不会读到写了一半的内容</text>
+</svg>
+<figcaption>图 2：和数据库的两阶段提交是同一个思路——先写内容，最后一步才让它生效</figcaption>
+</figure>
+
+这套方案能成立，全靠一条**写入顺序**：数据先写，CRC 最后写。
+
+CRC 在这里不只是「校验数据有没有坏」，它还是这一页的**提交标记**——写完 CRC 之前，这一页在读取逻辑眼里就是无效的。所以不管掉电发生在擦除中、写数据中还是写 CRC 中，结果都一样：新页无效，旧页完好，系统回退到上一份参数。
+
+读取逻辑也就几行：
+
+```c
+// 两页都校验 CRC，在有效的里面挑 seq 最大的
+if (ok_a && ok_b) use = (seq_a > seq_b) ? A : B;
+else if (ok_a)    use = A;
+else if (ok_b)    use = B;
+else              use_defaults();   // 两页都坏，回出厂值
+```
+
+> [!IMPORTANT] seq 要处理回绕
+> 直接比大小，在 seq 溢出回到 0 时会判错。要么把 seq 设得足够宽（32 位，按每分钟写一次能用八千年），要么比较时用 `(int32_t)(seq_a - seq_b) > 0` 这种差值写法。
+
+这个思路和数据库的两阶段提交是一回事：**先把内容准备好，最后一个原子动作让它生效。**
+
 ## 三、磨损均衡
 
 假设某参数每秒写一次，Flash 标称 1 万次擦写：单页只能撑约 3 小时。
@@ -67,6 +113,29 @@ summary: 片上 Flash、外部 EEPROM 与 FRAM 的取舍：写入粒度、擦除
 - 只在值真正变化时写；
 - 高频变化的值先在 RAM 累积，低频落盘；
 - 确实需要高频记录时改用 FRAM。
+
+把寿命算成具体时间，就知道该用哪条对策：
+
+```text
+单页 1 万次擦写：
+  每秒写一次   → 10000 秒 ≈ 2.8 小时
+  每分钟写一次 → 10000 分 ≈ 7 天
+  每小时写一次 → 10000 时 ≈ 14 个月
+轮换 16 个槽位后，寿命各乘 16：每分钟写一次能撑约 110 天
+```
+
+光靠轮换还不够。**最有效的一条是「只在值真正变化时写」**——大多数参数其实很少变，加一句比较就能把写入次数降一两个数量级：
+
+```c
+if (memcmp(&new_cfg, &cur_cfg, sizeof(cfg_t)) != 0) {
+    save_config(&new_cfg);      // 只有真的变了才写
+}
+```
+
+真正高频的数据（比如每秒都在跳的运行时长、累计电量）不该直接落 Flash。常见做法是**在 RAM 里累加，定时或在掉电中断里落盘一次**：接一个大电容，检测到电源跌落就触发中断，趁电容的余电把最后一笔写进去。
+
+> [!TIP] FRAM 值不值得换
+> FRAM 的擦写寿命在 10^12 次量级，按每秒写一次能用三万年，而且按字节写、不用擦除页。代价是容量小、单价高。判断标准很简单：**如果算出来的 Flash 寿命撑不过产品设计寿命，就别想着用软件绕，直接换器件。**
 
 ## 四、日志与掉电
 
