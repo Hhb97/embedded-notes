@@ -106,6 +106,49 @@ BOOT0 必须通过 10 kΩ 下拉到 GND，才能正常从主 Flash 启动。若�
 2. 复位进入系统 bootloader；
 3. 下载完成后 BOOT0 回 0，再复位。
 
+<figure class="fig">
+<svg viewBox="0 0 760 320" class="dg" role="img" aria-label="图 2：BOOT 引脚决定的三种启动来源与串口下载流程">
+<text class="th" x="380" y="30" text-anchor="middle">BOOT 引脚决定从哪取第一条指令</text>
+<text class="ts" x="130" y="62" text-anchor="middle">BOOT0</text>
+<text class="ts" x="230" y="62" text-anchor="middle">BOOT1</text>
+<text class="ts" x="360" y="62" text-anchor="middle">从哪启动</text>
+<rect class="b2" x="100" y="78" width="360" height="30" rx="7"/>
+<text class="ts" x="130" y="93" text-anchor="middle" dominant-baseline="middle">0</text>
+<text class="ts" x="230" y="93" text-anchor="middle" dominant-baseline="middle">×</text>
+<text class="ts" x="360" y="93" text-anchor="middle" dominant-baseline="middle">主 Flash（正常运行）</text>
+<rect class="b3" x="100" y="116" width="360" height="30" rx="7"/>
+<text class="ts" x="130" y="131" text-anchor="middle" dominant-baseline="middle">1</text>
+<text class="ts" x="230" y="131" text-anchor="middle" dominant-baseline="middle">0</text>
+<text class="ts" x="360" y="131" text-anchor="middle" dominant-baseline="middle">系统存储器（串口下载）</text>
+<rect class="b1" x="100" y="154" width="360" height="30" rx="7"/>
+<text class="ts" x="130" y="169" text-anchor="middle" dominant-baseline="middle">1</text>
+<text class="ts" x="230" y="169" text-anchor="middle" dominant-baseline="middle">1</text>
+<text class="ts" x="360" y="169" text-anchor="middle" dominant-baseline="middle">内置 SRAM（调试用）</text>
+<rect class="b1" x="500" y="78" width="220" height="30" rx="7"/>
+<text class="ts" x="610" y="93" text-anchor="middle" dominant-baseline="middle">① BOOT0 置 1</text>
+<line class="la" x1="610" y1="108" x2="610" y2="120" marker-end="url(#arr-a)"/>
+<rect class="b1" x="500" y="122" width="220" height="30" rx="7"/>
+<text class="ts" x="610" y="137" text-anchor="middle" dominant-baseline="middle">② 复位，进 bootloader</text>
+<line class="la" x1="610" y1="152" x2="610" y2="164" marker-end="url(#arr-a)"/>
+<rect class="b1" x="500" y="166" width="220" height="30" rx="7"/>
+<text class="ts" x="610" y="181" text-anchor="middle" dominant-baseline="middle">③ 串口下载固件</text>
+<line class="la" x1="610" y1="196" x2="610" y2="208" marker-end="url(#arr-a)"/>
+<rect class="b2" x="500" y="210" width="220" height="30" rx="7"/>
+<text class="ts" x="610" y="225" text-anchor="middle" dominant-baseline="middle">④ BOOT0 回 0，再复位</text>
+<rect class="bg" x="40" y="254" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="272" text-anchor="middle" dominant-baseline="middle">BOOT0 必须下拉到 GND，悬空时它会随机——表现就是「有时上电不启动」</text>
+<text class="ts" x="380" y="290" text-anchor="middle" dominant-baseline="middle">开发板常做成跳线或按键；量产板直接下拉，少一个出错的地方</text>
+</svg>
+<figcaption>图 2：左边是三种启动来源，右边是串口下载的四步。忘了第 ④ 步，下次上电还会进 bootloader</figcaption>
+</figure>
+
+BOOT 引脚在**复位释放的那一刻**被采样，之后就不再起作用。所以改了 BOOT0 必须复位才生效，这也是上面第 2 步和第 4 步都要复位的原因。忘了第 4 步的后果很典型：程序下载成功了，但一断电重上电又进了 bootloader，看起来像「固件没烧进去」。
+
+> [!CAUTION] BOOT0 千万不要悬空
+> 它是纯输入、内部没有上下拉。悬空时电平由周围的干扰决定，> 现象是**有时上电正常、有时进 bootloader 一动不动**，而且换个环境还会变。> 必须用 10 kΩ 下拉到 GND。这是 STM32 自制板最高频的翻车点之一。
+
+NRST 这边相对宽容：内部已有上拉，外部只要一个 100 nF 到 GND 抗干扰即可，按键复位就是把 NRST 对地短一下。**不要在 NRST 上接太大的电容**（比如 10 µF），那会让复位释放得太慢，调试器连接时可能因为复位时间过长而握手失败。
+
 ## 三、SWD 接口
 
 SWD 只需要 SWDIO、SWCLK、GND，通常还要接 3.3 V 给调试器参考电平。

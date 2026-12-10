@@ -94,6 +94,59 @@ I = 3 / 330 ≈ 9.1 mA
 
 电容太大按下边沿会变慢，太小滤波效果不足；1～10 ms 是常用区间。
 
+<figure class="fig">
+<svg viewBox="0 0 760 320" class="dg" role="img" aria-label="图 2：RC 加施密特把抖动的按键沿整形成一次干净跳变">
+<text class="th" x="380" y="30" text-anchor="middle">RC 把抖动抹平，施密特把沿整干净</text>
+<text class="ts" x="40" y="76" dominant-baseline="middle">原始</text>
+<line class="l" x1="140" y1="56" x2="220" y2="56"/>
+<line class="l" x1="220" y1="56" x2="220" y2="96"/>
+<line class="l" x1="220" y1="96" x2="236" y2="96"/>
+<line class="l" x1="236" y1="96" x2="236" y2="56"/>
+<line class="l" x1="236" y1="56" x2="248" y2="56"/>
+<line class="l" x1="248" y1="56" x2="248" y2="96"/>
+<line class="l" x1="248" y1="96" x2="262" y2="96"/>
+<line class="l" x1="262" y1="96" x2="262" y2="56"/>
+<line class="l" x1="262" y1="56" x2="272" y2="56"/>
+<line class="l" x1="272" y1="56" x2="272" y2="96"/>
+<line class="l" x1="272" y1="96" x2="660" y2="96"/>
+<text class="ts" x="246" y="44" text-anchor="middle">抖动 5~20 ms</text>
+<text class="ts" x="40" y="156" dominant-baseline="middle">RC 后</text>
+<line class="ld" x1="140" y1="148" x2="650" y2="148"/>
+<text class="ts" x="658" y="148" dominant-baseline="middle">VIH</text>
+<line class="ld" x1="140" y1="164" x2="650" y2="164"/>
+<text class="ts" x="658" y="164" dominant-baseline="middle">VIL</text>
+<line class="l" x1="140" y1="136" x2="220" y2="136"/>
+<line class="l" x1="220" y1="136" x2="300" y2="168"/>
+<line class="l" x1="300" y1="168" x2="400" y2="176"/>
+<line class="l" x1="400" y1="176" x2="660" y2="176"/>
+<text class="ts" x="40" y="236" dominant-baseline="middle">整形后</text>
+<line class="l" x1="140" y1="216" x2="330" y2="216"/>
+<line class="l" x1="330" y1="216" x2="330" y2="256"/>
+<line class="l" x1="330" y1="256" x2="660" y2="256"/>
+<text class="ta" x="420" y="238" dominant-baseline="middle">只翻一次</text>
+<line class="ld" x1="330" y1="128" x2="330" y2="266"/>
+<rect class="bg" x="40" y="272" width="680" height="42" rx="9"/>
+<text class="ts" x="380" y="290" text-anchor="middle" dominant-baseline="middle">RC 把快速抖动平均掉，施密特的回差保证输出只翻一次</text>
+<text class="ts" x="380" y="308" text-anchor="middle" dominant-baseline="middle">τ 要盖住抖动时长，但别大到让按键摸起来迟钝——1~10 ms 是常用区间</text>
+</svg>
+<figcaption>图 2：同一次按键的三个阶段。RC 负责把毛刺压下去，回差负责让沿只翻一次</figcaption>
+</figure>
+
+看中间那条曲线就明白 RC 在干什么：它把抖动期间的快速跳变**平均**成一条缓慢变化的斜坡。但斜坡本身带来一个新问题——电压会在逻辑门的阈值附近停留很久，普通 CMOS 输入在这段时间里会反复翻转，甚至因为两只管子同时导通而发热。
+
+所以 RC 后面要接**施密特触发器**。它有回差（上升沿按 VIH 判、下降沿按 VIL 判），电压进入阈值区后不会来回跳，输出只干净地翻一次。51 的普通 IO 不是施密特输入，所以纯 RC 消抖在 51 上效果有限；STM32 的 GPIO 输入带施密特，情况好得多。
+
+取值上有个现实的权衡：
+
+| τ = RC | 滤波效果 | 手感 |
+| --- | --- | --- |
+| 0.1 ms | 基本没用，抖动照样穿过去 | 跟手 |
+| 1 ms | 滤掉毛刺，长抖动仍需软件补 | 跟手 |
+| 10 ms | 大部分抖动被吃掉 | 略有延迟，可接受 |
+| 100 ms | 彻底干净 | 明显迟钝，像卡了一下 |
+
+**1~10 ms 配合软件二次确认**是性价比最高的组合：硬件负责把毛刺压到软件采样周期以下，软件负责最终判定。想只靠硬件做到彻底干净，代价一定是手感变差。
+
 ## 四、实例：把 LED 换成蜂鸣器
 
 蜂鸣器工作电流常达 20～30 mA，接近或超过 IO 能力。做法是把 LED 换成「电阻 + NPN 三极管」：

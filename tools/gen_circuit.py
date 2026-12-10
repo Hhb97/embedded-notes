@@ -2,6 +2,172 @@
 """生成「电路与实例」6 篇：每篇含真实电路原理图与数值例子。"""
 import pathlib
 from circuit import Schem
+
+# 页内第二张图：手写 SVG（Schem 只画原理图，这些是波形 / 频段 / 对照图）。
+# 规范见 WRITING_GUIDE.md：figure 内不能有空行，svg 不写 width/height，颜色只用 class。
+FIG_RC_DEBOUNCE = '''<figure class="fig">
+<svg viewBox="0 0 760 320" class="dg" role="img" aria-label="图 2：RC 加施密特把抖动的按键沿整形成一次干净跳变">
+<text class="th" x="380" y="30" text-anchor="middle">RC 把抖动抹平，施密特把沿整干净</text>
+<text class="ts" x="40" y="76" dominant-baseline="middle">原始</text>
+<line class="l" x1="140" y1="56" x2="220" y2="56"/>
+<line class="l" x1="220" y1="56" x2="220" y2="96"/>
+<line class="l" x1="220" y1="96" x2="236" y2="96"/>
+<line class="l" x1="236" y1="96" x2="236" y2="56"/>
+<line class="l" x1="236" y1="56" x2="248" y2="56"/>
+<line class="l" x1="248" y1="56" x2="248" y2="96"/>
+<line class="l" x1="248" y1="96" x2="262" y2="96"/>
+<line class="l" x1="262" y1="96" x2="262" y2="56"/>
+<line class="l" x1="262" y1="56" x2="272" y2="56"/>
+<line class="l" x1="272" y1="56" x2="272" y2="96"/>
+<line class="l" x1="272" y1="96" x2="660" y2="96"/>
+<text class="ts" x="246" y="44" text-anchor="middle">抖动 5~20 ms</text>
+<text class="ts" x="40" y="156" dominant-baseline="middle">RC 后</text>
+<line class="ld" x1="140" y1="148" x2="650" y2="148"/>
+<text class="ts" x="658" y="148" dominant-baseline="middle">VIH</text>
+<line class="ld" x1="140" y1="164" x2="650" y2="164"/>
+<text class="ts" x="658" y="164" dominant-baseline="middle">VIL</text>
+<line class="l" x1="140" y1="136" x2="220" y2="136"/>
+<line class="l" x1="220" y1="136" x2="300" y2="168"/>
+<line class="l" x1="300" y1="168" x2="400" y2="176"/>
+<line class="l" x1="400" y1="176" x2="660" y2="176"/>
+<text class="ts" x="40" y="236" dominant-baseline="middle">整形后</text>
+<line class="l" x1="140" y1="216" x2="330" y2="216"/>
+<line class="l" x1="330" y1="216" x2="330" y2="256"/>
+<line class="l" x1="330" y1="256" x2="660" y2="256"/>
+<text class="ta" x="420" y="238" dominant-baseline="middle">只翻一次</text>
+<line class="ld" x1="330" y1="128" x2="330" y2="266"/>
+<rect class="bg" x="40" y="272" width="680" height="42" rx="9"/>
+<text class="ts" x="380" y="290" text-anchor="middle" dominant-baseline="middle">RC 把快速抖动平均掉，施密特的回差保证输出只翻一次</text>
+<text class="ts" x="380" y="308" text-anchor="middle" dominant-baseline="middle">τ 要盖住抖动时长，但别大到让按键摸起来迟钝——1~10 ms 是常用区间</text>
+</svg>
+<figcaption>图 2：同一次按键的三个阶段。RC 负责把毛刺压下去，回差负责让沿只翻一次</figcaption>
+</figure>'''
+
+FIG_FLYBACK = '''<figure class="fig">
+<svg viewBox="0 0 760 340" class="dg" role="img" aria-label="图 2：有无续流二极管时 MOS 漏极电压的差别">
+<text class="th" x="380" y="30" text-anchor="middle">断电瞬间，漏极电压去了哪里</text>
+<line class="ld" x1="300" y1="52" x2="300" y2="272"/>
+<text class="ts" x="300" y="46" text-anchor="middle">关断瞬间</text>
+<text class="ts" x="40" y="110" dominant-baseline="middle">无续流二极管</text>
+<line class="ld" x1="150" y1="110" x2="650" y2="110"/>
+<text class="ts" x="658" y="110" dominant-baseline="middle">VCC</text>
+<line class="l" x1="150" y1="150" x2="300" y2="150"/>
+<line class="l" x1="300" y1="150" x2="300" y2="56"/>
+<line class="l" x1="300" y1="56" x2="318" y2="92"/>
+<line class="l" x1="318" y1="92" x2="336" y2="106"/>
+<line class="l" x1="336" y1="106" x2="370" y2="110"/>
+<line class="l" x1="370" y1="110" x2="650" y2="110"/>
+<text class="ta" x="400" y="62" dominant-baseline="middle">尖峰可达上百伏</text>
+<text class="ts" x="40" y="250" dominant-baseline="middle">有续流二极管</text>
+<line class="ld" x1="150" y1="210" x2="650" y2="210"/>
+<text class="ts" x="658" y="210" dominant-baseline="middle">VCC</text>
+<line class="l" x1="150" y1="250" x2="300" y2="250"/>
+<line class="l" x1="300" y1="250" x2="300" y2="204"/>
+<line class="l" x1="300" y1="204" x2="650" y2="210"/>
+<text class="ta" x="330" y="196" dominant-baseline="middle">钳在 VCC + 0.7 V</text>
+<rect class="bg" x="40" y="280" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="298" text-anchor="middle" dominant-baseline="middle">电感电流不能突变，断电瞬间 L·di/dt 把漏极顶到远超 MOS 耐压的电压</text>
+<text class="ts" x="380" y="316" text-anchor="middle" dominant-baseline="middle">续流二极管给这股电流一条回路——它不是可选项，是 MOS 的保命件</text>
+</svg>
+<figcaption>图 2：两条波形的差别就是一只二极管。上面那根尖峰是击穿 MOS 的真凶</figcaption>
+</figure>'''
+
+FIG_DECOUP_BANDS = '''<figure class="fig">
+<svg viewBox="0 0 760 310" class="dg" role="img" aria-label="图 2：不同容值的去耦电容各自覆盖的频段">
+<text class="th" x="380" y="30" text-anchor="middle">去耦不是一个电容的事，是一组电容分工</text>
+<text class="ts" x="230" y="62" text-anchor="middle">10 µF 电解 / 钽</text>
+<rect class="b1" x="140" y="70" width="180" height="28" rx="7"/>
+<text class="ts" x="230" y="84" text-anchor="middle" dominant-baseline="middle">低频纹波、负载突变</text>
+<text class="ts" x="385" y="106" text-anchor="middle">0.1 µF 陶瓷</text>
+<rect class="b2" x="270" y="114" width="230" height="28" rx="7"/>
+<text class="ts" x="385" y="128" text-anchor="middle" dominant-baseline="middle">中频开关噪声（最关键）</text>
+<text class="ts" x="535" y="150" text-anchor="middle">1 nF 小封装</text>
+<rect class="b3" x="450" y="158" width="170" height="28" rx="7"/>
+<text class="ts" x="535" y="172" text-anchor="middle" dominant-baseline="middle">高频边沿</text>
+<line class="l" x1="120" y1="220" x2="660" y2="220" marker-end="url(#arr)"/>
+<text class="ts" x="668" y="220" dominant-baseline="middle">f</text>
+<line class="l" x1="140" y1="216" x2="140" y2="224"/>
+<text class="ts" x="140" y="240" text-anchor="middle">1k</text>
+<line class="l" x1="230" y1="216" x2="230" y2="224"/>
+<text class="ts" x="230" y="240" text-anchor="middle">10k</text>
+<line class="l" x1="320" y1="216" x2="320" y2="224"/>
+<text class="ts" x="320" y="240" text-anchor="middle">100k</text>
+<line class="l" x1="410" y1="216" x2="410" y2="224"/>
+<text class="ts" x="410" y="240" text-anchor="middle">1M</text>
+<line class="l" x1="500" y1="216" x2="500" y2="224"/>
+<text class="ts" x="500" y="240" text-anchor="middle">10M</text>
+<line class="l" x1="590" y1="216" x2="590" y2="224"/>
+<text class="ts" x="590" y="240" text-anchor="middle">100M</text>
+<rect class="bg" x="40" y="256" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="274" text-anchor="middle" dominant-baseline="middle">电容有寄生电感，超过自谐振频率后反而变成电感——所以要大小搭配</text>
+<text class="ts" x="380" y="292" text-anchor="middle" dominant-baseline="middle">小电容管高频，但只有贴近引脚才有效：回路面积一大，它就提前失效</text>
+</svg>
+<figcaption>图 2：三档容值覆盖三个频段。只放一个 10 µF，高频那一段等于没去耦</figcaption>
+</figure>'''
+
+FIG_LEVEL_SHIFT = '''<figure class="fig">
+<svg viewBox="0 0 760 290" class="dg" role="img" aria-label="图 2：三种电平转换方案的适用范围对比">
+<text class="th" x="380" y="30" text-anchor="middle">三种电平转换，先问方向和速度</text>
+<rect class="b1" x="36" y="56" width="224" height="170" rx="9"/>
+<text class="tb" x="148" y="82" text-anchor="middle" dominant-baseline="middle">电阻分压</text>
+<text class="ts" x="148" y="114" text-anchor="middle" dominant-baseline="middle">两个电阻分压</text>
+<text class="ts" x="148" y="142" text-anchor="middle" dominant-baseline="middle">方向：单向 5V→3.3V</text>
+<text class="ts" x="148" y="170" text-anchor="middle" dominant-baseline="middle">速度：受 RC 限制，慢</text>
+<text class="ts" x="148" y="198" text-anchor="middle" dominant-baseline="middle">场合：模拟量、低速</text>
+<rect class="b2" x="282" y="56" width="224" height="170" rx="9"/>
+<text class="tb" x="394" y="82" text-anchor="middle" dominant-baseline="middle">MOS 双向</text>
+<text class="ts" x="394" y="114" text-anchor="middle" dominant-baseline="middle">一只 NMOS + 两端上拉</text>
+<text class="ts" x="394" y="142" text-anchor="middle" dominant-baseline="middle">方向：双向自动</text>
+<text class="ts" x="394" y="170" text-anchor="middle" dominant-baseline="middle">速度：几百 kHz</text>
+<text class="ts" x="394" y="198" text-anchor="middle" dominant-baseline="middle">场合：I2C 这类开漏总线</text>
+<rect class="b5" x="528" y="56" width="224" height="170" rx="9"/>
+<text class="tb" x="640" y="82" text-anchor="middle" dominant-baseline="middle">专用转换芯片</text>
+<text class="ts" x="640" y="114" text-anchor="middle" dominant-baseline="middle">电平转换 IC</text>
+<text class="ts" x="640" y="142" text-anchor="middle" dominant-baseline="middle">方向：按型号定</text>
+<text class="ts" x="640" y="170" text-anchor="middle" dominant-baseline="middle">速度：可到几十 MHz</text>
+<text class="ts" x="640" y="198" text-anchor="middle" dominant-baseline="middle">场合：SPI、并行总线</text>
+<rect class="bg" x="40" y="240" width="680" height="42" rx="9"/>
+<text class="ts" x="380" y="258" text-anchor="middle" dominant-baseline="middle">分压只适合模拟量和低速单向信号，用它接 SPI 时钟一定出问题</text>
+<text class="ts" x="380" y="276" text-anchor="middle" dominant-baseline="middle">双向总线（I2C）只能用 MOS 方案或专用芯片，分压做不到双向</text>
+</svg>
+<figcaption>图 2：选哪种只看两件事——信号是单向还是双向，速度有多快</figcaption>
+</figure>'''
+
+FIG_BOOT_MODE = '''<figure class="fig">
+<svg viewBox="0 0 760 320" class="dg" role="img" aria-label="图 2：BOOT 引脚决定的三种启动来源与串口下载流程">
+<text class="th" x="380" y="30" text-anchor="middle">BOOT 引脚决定从哪取第一条指令</text>
+<text class="ts" x="130" y="62" text-anchor="middle">BOOT0</text>
+<text class="ts" x="230" y="62" text-anchor="middle">BOOT1</text>
+<text class="ts" x="360" y="62" text-anchor="middle">从哪启动</text>
+<rect class="b2" x="100" y="78" width="360" height="30" rx="7"/>
+<text class="ts" x="130" y="93" text-anchor="middle" dominant-baseline="middle">0</text>
+<text class="ts" x="230" y="93" text-anchor="middle" dominant-baseline="middle">×</text>
+<text class="ts" x="360" y="93" text-anchor="middle" dominant-baseline="middle">主 Flash（正常运行）</text>
+<rect class="b3" x="100" y="116" width="360" height="30" rx="7"/>
+<text class="ts" x="130" y="131" text-anchor="middle" dominant-baseline="middle">1</text>
+<text class="ts" x="230" y="131" text-anchor="middle" dominant-baseline="middle">0</text>
+<text class="ts" x="360" y="131" text-anchor="middle" dominant-baseline="middle">系统存储器（串口下载）</text>
+<rect class="b1" x="100" y="154" width="360" height="30" rx="7"/>
+<text class="ts" x="130" y="169" text-anchor="middle" dominant-baseline="middle">1</text>
+<text class="ts" x="230" y="169" text-anchor="middle" dominant-baseline="middle">1</text>
+<text class="ts" x="360" y="169" text-anchor="middle" dominant-baseline="middle">内置 SRAM（调试用）</text>
+<rect class="b1" x="500" y="78" width="220" height="30" rx="7"/>
+<text class="ts" x="610" y="93" text-anchor="middle" dominant-baseline="middle">① BOOT0 置 1</text>
+<line class="la" x1="610" y1="108" x2="610" y2="120" marker-end="url(#arr-a)"/>
+<rect class="b1" x="500" y="122" width="220" height="30" rx="7"/>
+<text class="ts" x="610" y="137" text-anchor="middle" dominant-baseline="middle">② 复位，进 bootloader</text>
+<line class="la" x1="610" y1="152" x2="610" y2="164" marker-end="url(#arr-a)"/>
+<rect class="b1" x="500" y="166" width="220" height="30" rx="7"/>
+<text class="ts" x="610" y="181" text-anchor="middle" dominant-baseline="middle">③ 串口下载固件</text>
+<line class="la" x1="610" y1="196" x2="610" y2="208" marker-end="url(#arr-a)"/>
+<rect class="b2" x="500" y="210" width="220" height="30" rx="7"/>
+<text class="ts" x="610" y="225" text-anchor="middle" dominant-baseline="middle">④ BOOT0 回 0，再复位</text>
+<rect class="bg" x="40" y="254" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="272" text-anchor="middle" dominant-baseline="middle">BOOT0 必须下拉到 GND，悬空时它会随机——表现就是「有时上电不启动」</text>
+<text class="ts" x="380" y="290" text-anchor="middle" dominant-baseline="middle">开发板常做成跳线或按键；量产板直接下拉，少一个出错的地方</text>
+</svg>
+<figcaption>图 2：左边是三种启动来源，右边是串口下载的四步。忘了第 ④ 步，下次上电还会进 bootloader</figcaption>
+</figure>'''
 from pagegen import ROOT
 
 
@@ -138,7 +304,22 @@ page(
          '图 1 中 R2=10 kΩ、C1=100 nF，时间常数 `τ = RC = 1 ms`。按键抖动通常 5～20 ms，所以实际工程中：\n\n'
          '- RC 负责滤掉几毫秒内的毛刺；\n'
          '- 软件再做 10～20 ms 二次确认。\n\n'
-         '电容太大按下边沿会变慢，太小滤波效果不足；1～10 ms 是常用区间。'),
+         '电容太大按下边沿会变慢，太小滤波效果不足；1～10 ms 是常用区间。\n\n'
+         + FIG_RC_DEBOUNCE + '\n\n'
+         '看中间那条曲线就明白 RC 在干什么：它把抖动期间的快速跳变**平均**成一条缓慢变化的斜坡。'
+         '但斜坡本身带来一个新问题——电压会在逻辑门的阈值附近停留很久，'
+         '普通 CMOS 输入在这段时间里会反复翻转，甚至因为两只管子同时导通而发热。\n\n'
+         '所以 RC 后面要接**施密特触发器**。它有回差（上升沿按 VIH 判、下降沿按 VIL 判），'
+         '电压进入阈值区后不会来回跳，输出只干净地翻一次。51 的普通 IO 不是施密特输入，'
+         '所以纯 RC 消抖在 51 上效果有限；STM32 的 GPIO 输入带施密特，情况好得多。\n\n'
+         '取值上有个现实的权衡：\n\n'
+         '| τ = RC | 滤波效果 | 手感 |\n| --- | --- | --- |\n'
+         '| 0.1 ms | 基本没用，抖动照样穿过去 | 跟手 |\n'
+         '| 1 ms | 滤掉毛刺，长抖动仍需软件补 | 跟手 |\n'
+         '| 10 ms | 大部分抖动被吃掉 | 略有延迟，可接受 |\n'
+         '| 100 ms | 彻底干净 | 明显迟钝，像卡了一下 |\n\n'
+         '**1~10 ms 配合软件二次确认**是性价比最高的组合：硬件负责把毛刺压到软件采样周期以下，'
+         '软件负责最终判定。想只靠硬件做到彻底干净，代价一定是手感变差。'),
         ('## 四、实例：把 LED 换成蜂鸣器',
          '蜂鸣器工作电流常达 20～30 mA，接近或超过 IO 能力。做法是把 LED 换成「电阻 + NPN 三极管」：\n\n'
          'IO → 1 kΩ → 三极管基极；三极管集电极接蜂鸣器负极，蜂鸣器正极接 VCC，发射极接地。\n\n'
@@ -200,7 +381,18 @@ page(
          + '\n\n- **晶振**：11.0592 MHz，两颗 20 pF 负载电容接地；\n'
          '- **复位**：10 kΩ + 10 μF，上电瞬间 RST 保持高电平；\n'
          '- **EA**：接 VCC，使用内部程序存储器；\n'
-         '- **去耦**：100 nF 紧贴 VCC/GND 引脚。'),
+         '- **去耦**：100 nF 紧贴 VCC/GND 引脚。\n\n'
+         + FIG_DECOUP_BANDS + '\n\n'
+         '为什么不能只放一个大电容？因为**电容不是理想电容**：引脚和走线带来寄生电感，'
+         '超过自谐振频率之后，它的阻抗随频率上升，表现得像个电感，对更高频的噪声就没用了。'
+         '容量越大的电容，封装通常也越大，寄生电感越大，自谐振频率越低。\n\n'
+         '所以实际做法是**大小搭配**：10 µF 管电源进板处的低频纹波和负载突变，'
+         '0.1 µF 贴在每个芯片的电源引脚边上管中频，高速电路再并一个 1 nF 管高频边沿。'
+         '51 这种低速芯片，电源入口一个 10 µF 加芯片边上一个 100 nF 就够了。\n\n'
+         '> [!IMPORTANT] 位置比容值重要得多\n'
+         '> 0.1 µF 贴在引脚旁，和同一个 0.1 µF 放在板子另一头，效果差一个数量级——'
+         '> 差别全在「引脚 → 电容 → 地 → 回引脚」这一圈的回路面积上。'
+         '> 布线时去耦电容要第一个摆，而不是最后找空位塞进去。'),
         ('## 二、晶振负载电容怎么取',
          '晶振标称的负载电容 CL（常见 12～20 pF）由两颗外接电容串联决定：\n\n'
          '```text\nCL = (C1 × C2) / (C1 + C2) + Cstray\n两颗 20 pF 串联约 10 pF，加上杂散电容约 12～15 pF\n```\n\n'
@@ -276,7 +468,18 @@ page(
          'BOOT0 必须通过 10 kΩ 下拉到 GND，才能正常从主 Flash 启动。若要串口下载：\n\n'
          '1. BOOT0 置 1、BOOT1 置 0；\n'
          '2. 复位进入系统 bootloader；\n'
-         '3. 下载完成后 BOOT0 回 0，再复位。'),
+         '3. 下载完成后 BOOT0 回 0，再复位。\n\n'
+         + FIG_BOOT_MODE + '\n\n'
+         'BOOT 引脚在**复位释放的那一刻**被采样，之后就不再起作用。所以改了 BOOT0 必须复位才生效，'
+         '这也是上面第 2 步和第 4 步都要复位的原因。忘了第 4 步的后果很典型：程序下载成功了，'
+         '但一断电重上电又进了 bootloader，看起来像「固件没烧进去」。\n\n'
+         '> [!CAUTION] BOOT0 千万不要悬空\n'
+         '> 它是纯输入、内部没有上下拉。悬空时电平由周围的干扰决定，'
+         '> 现象是**有时上电正常、有时进 bootloader 一动不动**，而且换个环境还会变。'
+         '> 必须用 10 kΩ 下拉到 GND。这是 STM32 自制板最高频的翻车点之一。\n\n'
+         'NRST 这边相对宽容：内部已有上拉，外部只要一个 100 nF 到 GND 抗干扰即可，'
+         '按键复位就是把 NRST 对地短一下。**不要在 NRST 上接太大的电容**（比如 10 µF），'
+         '那会让复位释放得太慢，调试器连接时可能因为复位时间过长而握手失败。'),
         ('## 三、SWD 接口',
          'SWD 只需要 SWDIO、SWCLK、GND，通常还要接 3.3 V 给调试器参考电平。\n\n'
          '> [!CAUTION] 别把 SWD 引脚复用掉\n> PA13/PA14 默认用于 SWD。若在代码里把它们设成普通 GPIO，调试器会连不上芯片。确实要用时，先预留“按住按键再上电”的恢复路径。'),
@@ -349,7 +552,21 @@ page(
         ('## 三、续流二极管为什么必须加',
          '继电器线圈是电感，电流不能突变。断电瞬间线圈会产生反向电压，可能击穿 MOS。\n\n'
          '续流二极管并联在线圈两端，阴极接 VCC、阳极接 MOS 漏极：断电时电流经二极管形成回路，电压被钳在约 0.7 V。\n\n'
-         '> [!CAUTION] 极性接反会短路\n> 二极管接反相当于直接把 VCC 通过二极管接到 MOS，上电就短路。焊接后务必用万用表二极管档确认方向。'),
+         '> [!CAUTION] 极性接反会短路\n> 二极管接反相当于直接把 VCC 通过二极管接到 MOS，上电就短路。焊接后务必用万用表二极管档确认方向。\n\n'
+         + FIG_FLYBACK + '\n\n'
+         '为什么会有尖峰，用电感的基本关系就能看出来：$u = L\\,\\mathrm{d}i/\\mathrm{d}t$。'
+         'MOS 关断时电流在微秒级甚至纳秒级内归零，`di/dt` 极大，于是 `u` 可以轻松冲到几十上百伏。'
+         '一只 30 V 耐压的 MOS 遇到这种尖峰，一次就可能击穿。\n\n'
+         '加上续流二极管后，电流在线圈和二极管组成的回路里继续流，慢慢被线圈电阻消耗掉，'
+         '漏极电压被钳在 `VCC + 0.7 V`。代价是**释放变慢**——继电器断开时间会延长几毫秒。\n\n'
+         '| 方案 | 钳位电压 | 释放速度 | 适用 |\n| --- | --- | --- | --- |\n'
+         '| 只用二极管 | VCC + 0.7 V | 最慢 | 普通继电器，最常见 |\n'
+         '| 二极管串电阻 | VCC + I·R | 中等 | 需要快一点的场合 |\n'
+         '| TVS / 齐纳 | 钳到指定电压 | 快 | 高速开关、对释放时间敏感 |\n\n'
+         '> [!TIP] 二极管选型按两个数\n'
+         '> 耐压要大于 VCC 的两倍（12 V 系统选 1N4148 的 100 V 或 1N4007 的 1000 V 都行），'
+         '> 正向电流要大于线圈工作电流。开关频率高时还要选快恢复二极管，'
+         '> 1N4007 的反向恢复时间有几微秒，PWM 驱动电机时太慢，应该用肖特基或快恢复管。'),
         ('## 四、驱动直流电机',
          '电机与继电器类似，但要考虑正反转，通常用 H 桥（如 L298N、TB6612）。\n\n'
          '- PWM 控制速度，方向引脚控制 H 桥对角线导通；\n'
@@ -413,7 +630,26 @@ page(
         ('## 三、电平转换实例',
          '5 V 传感器接到 3.3 V MCU 的 ADC：用两个电阻分压。\n\n'
          '```text\n5 V → R1 2 kΩ → 节点 → R2 3.3 kΩ → GND\n节点电压 = 5 × 3.3 / (2 + 3.3) ≈ 3.11 V  （安全）\n```\n\n'
-         '若传感器输出是数字信号，改用 MOS 电平转换电路；分压只适合模拟量或低速信号。'),
+         '若传感器输出是数字信号，改用 MOS 电平转换电路；分压只适合模拟量或低速信号。\n\n'
+         + FIG_LEVEL_SHIFT + '\n\n'
+         '分压为什么只能做低速：R1 和 R2 的并联电阻，加上后级输入电容和走线电容，构成一个低通。'
+         '按上面的 2 kΩ 和 3.3 kΩ 算：\n\n'
+         '```text\n'
+         'R_并 = 2k ∥ 3.3k ≈ 1.24 kΩ\n'
+         '后级输入电容 + 走线电容按 20 pF 估\n'
+         'f_c = 1 / (2π × 1240 × 20p) ≈ 6.4 MHz\n'
+         '```\n'
+         '看起来够快？但要让方波边沿基本不变形，信号频率得比 f_c 低一个数量级以上，'
+         '也就是**几百 kHz 以内**。拿它接 SPI 时钟（动辄几 MHz）就会发现波形变成了圆角三角，'
+         '接收端采样全错。\n\n'
+         '双向总线（I2C）更是分压做不到的：SDA 两端都可能拉低，分压网络没有方向概念。'
+         '这种场合只能用 **NMOS 双向电平转换**：一只 N 沟道 MOS，栅极接低压侧电源，'
+         '源极接低压侧、漏极接高压侧，两边各自上拉。它利用 MOS 的体二极管实现双向，'
+         '是 I2C 跨电平的标准做法。\n\n'
+         '> [!WARNING] 先查引脚是不是 5V 容忍\n'
+         '> 有些 3.3 V MCU 的部分引脚标了「5V tolerant」，可以直接接 5 V 信号，不用转换电路。'
+         '> 但**模拟输入（ADC）和部分特殊功能引脚通常不容忍**，接上去会损坏。'
+         '> 动手前先在数据手册的引脚表里确认这一列。'),
         ('## 四、输入保护',
          '现场接线可能接错、浪涌或带静电。最小保护：\n\n'
          '- 串联 1 kΩ 电阻限制故障电流；\n'
