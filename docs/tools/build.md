@@ -73,9 +73,55 @@ Debug/
 
 需要提交的是：源码、头文件、启动文件、链接脚本、`platformio.ini` / `CMakeLists.txt`、CubeMX 配置 `.ioc`。
 
+<figure class="fig">
+<svg viewBox="0 0 760 300" class="dg" role="img" aria-label="图 2：固件工程里该提交和该忽略的文件">
+<text class="th" x="380" y="30" text-anchor="middle">判断标准：能不能由别的文件重新生成</text>
+<rect class="b2" x="36" y="56" width="340" height="190" rx="10"/>
+<text class="tb" x="206" y="80" text-anchor="middle" dominant-baseline="middle">要提交（人写的 / 决定结果的）</text>
+<text class="ts" x="206" y="110" text-anchor="middle" dominant-baseline="middle">源码与头文件 .c / .h</text>
+<text class="ts" x="206" y="136" text-anchor="middle" dominant-baseline="middle">启动文件、链接脚本 .ld / .sct</text>
+<text class="ts" x="206" y="162" text-anchor="middle" dominant-baseline="middle">构建脚本 Makefile / CMakeLists</text>
+<text class="ts" x="206" y="188" text-anchor="middle" dominant-baseline="middle">platformio.ini、CubeMX 的 .ioc</text>
+<text class="ts" x="206" y="214" text-anchor="middle" dominant-baseline="middle">用到的第三方库源码或版本号</text>
+<rect class="b4" x="384" y="56" width="340" height="190" rx="10"/>
+<text class="tb" x="554" y="80" text-anchor="middle" dominant-baseline="middle">要忽略（能重新生成的）</text>
+<text class="ts" x="554" y="110" text-anchor="middle" dominant-baseline="middle">编译产物 .o / .elf / .hex / .bin</text>
+<text class="ts" x="554" y="136" text-anchor="middle" dominant-baseline="middle">构建目录 build / Debug / Release</text>
+<text class="ts" x="554" y="162" text-anchor="middle" dominant-baseline="middle">IDE 个人配置与窗口状态</text>
+<text class="ts" x="554" y="188" text-anchor="middle" dominant-baseline="middle">.map / .lst 等中间报告</text>
+<text class="ts" x="554" y="214" text-anchor="middle" dominant-baseline="middle">本地路径、密钥、串口号配置</text>
+<rect class="bg" x="40" y="260" width="680" height="34" rx="9"/>
+<text class="ts" x="380" y="277" text-anchor="middle" dominant-baseline="middle">例外：发布出去的那一版 .bin 和 .map 要单独归档，不进仓库但要留得住</text>
+</svg>
+<figcaption>图 2：一条判断线就够——这个文件丢了，能不能用仓库里剩下的东西原样造回来</figcaption>
+</figure>
+
+判断标准只有一条：**这个文件丢了，能不能用仓库里剩下的东西原样造回来？**能，就忽略；不能，就提交。
+
+按这条线一验就清楚：`.o` 和 `.elf` 能重新编出来，忽略；链接脚本决定内存布局、丢了编出来的固件就不一样，必须提交；CubeMX 的 `.ioc` 是生成代码的源头，也必须提交。
+
+有一类特别容易漏：**第三方库**。如果只在文档里写「用了 FreeRTOS v10.4」，而不把源码或精确版本锁进仓库，两年后再编译大概率编不出同样的固件。要么直接提交源码，要么用 submodule / 包管理锁住版本号。
+
+> [!IMPORTANT] 发布版的 .bin 和 .map 要单独归档
+> 它们不进仓库（会把仓库撑大、且每次编译都变），但必须留得住。现场拿到的只有一个版本号，你得能凭它找回当时的 `.map` 去查地址。常见做法是按版本号存到制品库或共享盘，和 Git tag 一一对应。
+
 ## 四、版本与可追溯
 
 - 编译时把 Git commit hash 写进固件常量，启动时可通过串口读出；
+
+具体做法是让构建脚本把 hash 当宏传进去，源码里不写死：
+
+```makefile
+GIT_HASH := $(shell git rev-parse --short HEAD)
+DIRTY    := $(shell git diff --quiet || echo -dirty)
+CFLAGS   += -DFW_VERSION=\"$(GIT_HASH)$(DIRTY)\"
+```
+
+那个 `-dirty` 后缀很关键：它标记「编译时工作区还有没提交的改动」。现场拿到一个带 dirty 的固件，就知道这一版**无法从仓库复现**，省得照着 hash 去 checkout 然后发现对不上。
+
+> [!IMPORTANT] 版本号要能被程序自己读出来
+> 写在文档里、贴在外壳上的版本号都会和实物脱节。真正可靠的是固件启动时打印，或者提供一条查询命令。现场支持的第一句话永远是「你那台是什么版本」，这一句能不能快速回答，决定了后面排查的效率。
+
 - 发布标签用 `v1.2.0` 这类语义化版本；
 - 现场固件与提交一一对应，才能定位“这批设备跑的是哪版代码”。
 

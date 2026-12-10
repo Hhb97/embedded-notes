@@ -20,6 +20,49 @@ summary: 从能跑到稳定跑：最坏响应时间、中断延迟、EMC 布局�
 优化方向：缩短高优先级任务、把长计算拆成状态机、把搬运工作交给 DMA。
 
 <figure class="fig">
+<svg viewBox="0 0 760 290" class="dg" role="img" aria-label="图 2：最坏响应时间由哪几段累加而成">
+<text class="th" x="380" y="30" text-anchor="middle">最坏响应时间 = 这四段相加，不是只看执行时间</text>
+<rect class="b3" x="60" y="70" width="130" height="44" rx="8"/>
+<text class="ts" x="125" y="86" text-anchor="middle" dominant-baseline="middle">① 关中断期间</text>
+<text class="ts" x="125" y="104" text-anchor="middle" dominant-baseline="middle">临界区最长多久</text>
+<line class="la" x1="190" y1="92" x2="212" y2="92" marker-end="url(#arr-a)"/>
+<rect class="b4" x="216" y="70" width="140" height="44" rx="8"/>
+<text class="ts" x="286" y="86" text-anchor="middle" dominant-baseline="middle">② 更高优先级中断</text>
+<text class="ts" x="286" y="104" text-anchor="middle" dominant-baseline="middle">它们先跑完</text>
+<line class="la" x1="356" y1="92" x2="378" y2="92" marker-end="url(#arr-a)"/>
+<rect class="b1" x="382" y="70" width="140" height="44" rx="8"/>
+<text class="ts" x="452" y="86" text-anchor="middle" dominant-baseline="middle">③ 进出中断的开销</text>
+<text class="ts" x="452" y="104" text-anchor="middle" dominant-baseline="middle">压栈、取向量</text>
+<line class="la" x1="522" y1="92" x2="544" y2="92" marker-end="url(#arr-a)"/>
+<rect class="b2" x="548" y="70" width="150" height="44" rx="8"/>
+<text class="ts" x="623" y="86" text-anchor="middle" dominant-baseline="middle">④ 自己的处理时间</text>
+<text class="ts" x="623" y="104" text-anchor="middle" dominant-baseline="middle">这才是大家会估的</text>
+<text class="ta" x="380" y="142" text-anchor="middle">多数人只估了第 ④ 段，结果现场延迟是估算值的好几倍</text>
+<rect class="bg" x="40" y="160" width="680" height="118" rx="9"/>
+<text class="tb" x="380" y="182" text-anchor="middle" dominant-baseline="middle">所以优化要按段下手</text>
+<text class="ts" x="380" y="206" text-anchor="middle" dominant-baseline="middle">① 缩短临界区：关中断只包住真正不可打断的几行</text>
+<text class="ts" x="380" y="228" text-anchor="middle" dominant-baseline="middle">② 清点高优先级中断：别把不紧急的事放在高优先级</text>
+<text class="ts" x="380" y="250" text-anchor="middle" dominant-baseline="middle">④ 长计算拆成状态机，搬运交给 DMA</text>
+<text class="ts" x="380" y="270" text-anchor="middle" dominant-baseline="middle">测量：进中断翻转 GPIO，用逻辑分析仪统计脉宽最大值，而不是平均值</text>
+</svg>
+<figcaption>图 2：四段相加才是真正的响应时间。前三段看不见，却经常比第四段还长</figcaption>
+</figure>
+
+最坏响应时间不等于「这段代码跑多久」。它是四段相加，而**多数人只估了第四段**：
+
+| 段 | 典型量级 | 怎么减小 |
+| --- | --- | --- |
+| ① 关中断期间 | 几微秒到几百微秒 | 临界区只包住真正不可打断的几行 |
+| ② 更高优先级中断 | 取决于有几个、各多长 | 清点优先级，别把不急的事放高优先级 |
+| ③ 进出中断开销 | 十几个时钟周期 | 基本动不了，知道有这一项即可 |
+| ④ 自己的处理时间 | 大家都会估的那段 | 拆状态机、搬运交 DMA |
+
+前三段看不见，却经常加起来比第四段还长。这就是为什么「代码明明只要 50 µs，实测延迟却有 300 µs」。
+
+> [!IMPORTANT] 要统计最大值，不是平均值
+> 在中断入口翻转一个空闲 GPIO、出口翻转回来，用逻辑分析仪跑够长时间，看**脉宽的最大值**。平均值在这里没有意义——实时性出问题的永远是那个最坏的尾巴，> 而它可能几万次里才出现一次。
+
+<figure class="fig">
 <svg viewBox="0 0 760 210" class="dg" role="img" aria-label="图 1：用 GPIO 打点测量最坏响应时间，平均值不能说明实时性">
 <text class="ts" x="380" y="24" text-anchor="middle">可靠性是设计出来的，不是测出来的</text>
 <rect class="b1" x="25" y="68" width="135" height="46" rx="9"/>

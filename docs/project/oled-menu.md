@@ -25,6 +25,54 @@ typedef struct {
 每层菜单只存标题数组与父节点索引。进入子菜单时压栈，返回时出栈；不要在每个界面里写一份按键判断。
 
 <figure class="fig">
+<svg viewBox="0 0 760 300" class="dg" role="img" aria-label="图 2：菜单树与四个按键事件引起的状态转移">
+<text class="th" x="380" y="30" text-anchor="middle">菜单就是一棵树，按键决定往哪走</text>
+<rect class="b1" x="300" y="58" width="160" height="38" rx="8"/>
+<text class="ts" x="380" y="77" text-anchor="middle" dominant-baseline="middle">主界面</text>
+<line class="la" x1="380" y1="96" x2="380" y2="118" marker-end="url(#arr-a)"/>
+<text class="ta" x="392" y="110" dominant-baseline="middle">ENTER</text>
+<rect class="b2" x="180" y="120" width="150" height="38" rx="8"/>
+<text class="ts" x="255" y="139" text-anchor="middle" dominant-baseline="middle">设置</text>
+<rect class="b2" x="430" y="120" width="150" height="38" rx="8"/>
+<text class="ts" x="505" y="139" text-anchor="middle" dominant-baseline="middle">查看数据</text>
+<line class="la" x1="330" y1="139" x2="426" y2="139" marker-end="url(#arr-a)"/>
+<text class="ta" x="378" y="128" text-anchor="middle">UP / DOWN</text>
+<line class="la" x1="255" y1="158" x2="255" y2="180" marker-end="url(#arr-a)"/>
+<rect class="b3" x="150" y="182" width="210" height="38" rx="8"/>
+<text class="ts" x="255" y="201" text-anchor="middle" dominant-baseline="middle">设置 · 采样周期</text>
+<rect class="bg" x="430" y="182" width="290" height="38" rx="8"/>
+<text class="ts" x="575" y="201" text-anchor="middle" dominant-baseline="middle">BACK 一律回父节点，出栈即可</text>
+<line class="la" x1="150" y1="201" x2="110" y2="201" marker-end="url(#arr-a)"/>
+<text class="ts" x="104" y="201" text-anchor="end">BACK</text>
+<rect class="bg" x="40" y="242" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="260" text-anchor="middle" dominant-baseline="middle">每层只存「标题数组 + 父节点」，进入压栈、返回出栈，四个事件走完全部逻辑</text>
+<text class="ts" x="380" y="278" text-anchor="middle" dominant-baseline="middle">这样加一个菜单项只改数据表，不用再写一份按键判断——界面越多越划算</text>
+</svg>
+<figcaption>图 2：把菜单写成数据而不是代码。加菜单项时改的是表，不是 if-else</figcaption>
+</figure>
+
+这样做的好处在加功能时才体现出来：**加一个菜单项只改数据表，不用再写一份按键判断。**界面越多，省下的重复代码越多。
+
+核心数据结构其实很小：
+
+```c
+typedef struct {
+    const char *title;
+    uint8_t     child_first;   // 子项在表里的起始下标
+    uint8_t     child_count;
+    void      (*action)(void); // 叶子节点才有
+} menu_item_t;
+
+uint8_t path[8];      // 当前路径，进入压栈、BACK 出栈
+uint8_t depth;
+```
+
+四个事件走完全部逻辑：`UP/DOWN` 改当前层的选中下标，`ENTER` 压栈进子菜单（或者在叶子上执行 action），`BACK` 出栈。整个菜单引擎不到一百行，而且**和具体有哪些菜单完全解耦**。
+
+> [!TIP] 菜单表放 const，省 RAM
+> 菜单结构在运行时不会变，加 `const` 之后整张表留在 Flash 里，只有 `path` 和 `depth` 占 RAM。> 小 MCU 上这个差别很实在——几十个菜单项的表轻松上千字节。
+
+<figure class="fig">
 <svg viewBox="0 0 760 210" class="dg" role="img" aria-label="图 1：按键事件驱动菜单状态机，再由脏区域决定刷新范围">
 <text class="ts" x="380" y="24" text-anchor="middle">菜单逻辑与显示驱动要分开</text>
 <rect class="b1" x="25" y="68" width="130" height="46" rx="9"/>
@@ -67,6 +115,21 @@ typedef struct {
 | 进入/退出菜单 | 全屏重绘 |
 
 全屏重绘在 128×64 单色屏上代价不小，尤其走软件 I2C 时。用脏标记记录需要刷新的区域。
+
+代价有多大，算一下就知道：
+
+```text
+128×64 单色 = 1024 字节显存
+软件 I2C 按 100 kHz 算，每字节 9 个时钟（8 位 + ACK）
+1024 × 9 / 100k ≈ 92 ms —— 一秒钟连 11 帧都刷不到
+```
+
+所以**全屏重绘只能用在切换界面时**，日常的光标移动、数值更新必须只重绘那一小块。只刷两行 16×128 的区域就是 256 字节，约 23 ms，手感立刻不一样。
+
+把 I2C 提到 400 kHz 还能再快四倍，但软件模拟很难稳定跑到那个速度——**这也是显示刷新值得用硬件 I2C 甚至 SPI 的原因**，OLED 走 SPI 时刷全屏只要几毫秒。
+
+> [!TIP] 脏标记按区域而不是按像素
+> 维护一个「哪几行需要重画」的位图就够了，不用精细到像素。粒度太细时，计算该刷哪些像素的开销反而超过了多刷几行的开销。
 
 ## 四、可测试性
 

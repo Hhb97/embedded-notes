@@ -18,6 +18,52 @@ summary: 温湿度监测节点：从传感器读取、数据校准到定时上�
 明确边界：传感器断线时不上报假数据；电源低于阈值时降低采样频率。
 
 <figure class="fig">
+<svg viewBox="0 0 760 300" class="dg" role="img" aria-label="图 2：一帧上报数据的字节布局">
+<text class="th" x="380" y="30" text-anchor="middle">先把一帧的字节排好，两端才不会扯皮</text>
+<rect class="b1" x="40" y="62" width="90" height="44" rx="7"/>
+<text class="ts" x="85" y="78" text-anchor="middle" dominant-baseline="middle">帧头</text>
+<text class="tm" x="85" y="96" text-anchor="middle" dominant-baseline="middle">2 B</text>
+<rect class="b2" x="134" y="62" width="90" height="44" rx="7"/>
+<text class="ts" x="179" y="78" text-anchor="middle" dominant-baseline="middle">设备 ID</text>
+<text class="tm" x="179" y="96" text-anchor="middle" dominant-baseline="middle">4 B</text>
+<rect class="b2" x="228" y="62" width="90" height="44" rx="7"/>
+<text class="ts" x="273" y="78" text-anchor="middle" dominant-baseline="middle">序号</text>
+<text class="tm" x="273" y="96" text-anchor="middle" dominant-baseline="middle">2 B</text>
+<rect class="b3" x="322" y="62" width="100" height="44" rx="7"/>
+<text class="ts" x="372" y="78" text-anchor="middle" dominant-baseline="middle">时间戳</text>
+<text class="tm" x="372" y="96" text-anchor="middle" dominant-baseline="middle">4 B</text>
+<rect class="b5" x="426" y="62" width="110" height="44" rx="7"/>
+<text class="ts" x="481" y="78" text-anchor="middle" dominant-baseline="middle">温度 ×100</text>
+<text class="tm" x="481" y="96" text-anchor="middle" dominant-baseline="middle">2 B</text>
+<rect class="b5" x="540" y="62" width="110" height="44" rx="7"/>
+<text class="ts" x="595" y="78" text-anchor="middle" dominant-baseline="middle">电压 mV</text>
+<text class="tm" x="595" y="96" text-anchor="middle" dominant-baseline="middle">2 B</text>
+<rect class="b4" x="654" y="62" width="76" height="44" rx="7"/>
+<text class="ts" x="692" y="78" text-anchor="middle" dominant-baseline="middle">CRC</text>
+<text class="tm" x="692" y="96" text-anchor="middle" dominant-baseline="middle">2 B</text>
+<text class="ta" x="380" y="130" text-anchor="middle">一帧共 18 字节</text>
+<rect class="bg" x="40" y="148" width="680" height="110" rx="9"/>
+<text class="tb" x="380" y="170" text-anchor="middle" dominant-baseline="middle">四条约定要先写进文档</text>
+<text class="ts" x="380" y="194" text-anchor="middle" dominant-baseline="middle">字节序：统一用大端或小端，别一个字段一个样</text>
+<text class="ts" x="380" y="216" text-anchor="middle" dominant-baseline="middle">定点而非浮点：温度 ×100 存整数，省带宽也避开浮点差异</text>
+<text class="ts" x="380" y="238" text-anchor="middle" dominant-baseline="middle">序号用来发现丢帧，时间戳用来排序和补数</text>
+<rect class="bg" x="40" y="266" width="680" height="28" rx="9"/>
+<text class="ts" x="380" y="281" text-anchor="middle" dominant-baseline="middle">留两个字节的保留位，下次加字段时就不用改协议版本</text>
+</svg>
+<figcaption>图 2：一帧 18 字节的布局。协议是两端的合同，先定下来再写代码</figcaption>
+</figure>
+
+协议是两端的合同，**先把一帧的字节排好，再动手写代码**。等两边都写了一半再来对齐字段，返工量会大得多。有四条约定最好一开始就写进文档：
+
+1. **字节序统一。** 大端小端都行，但全协议必须一致。混用是跨平台联调时最常见的坑，现象是数值大小完全不对（0x0102 读成 0x0201）。
+2. **用定点不用浮点。** 温度存 `int16_t` 的「×100 整数」，既省带宽，又避开不同平台浮点表示的差异。
+3. **带序号。** 收端靠它发现丢帧，比事后对数据总量可靠得多。
+4. **留保留字节。** 预留两个字节，下次加字段时不用动协议版本，老设备也能继续跑。
+
+> [!TIP] 断线要上报「无效」，不要上报 0
+> 传感器断线时 ADC 往往读到 0 或满量程，直接上报会让服务端以为「温度确实是 0 度」。> 应该用一个约定的无效值（比如 0x8000）或单独一个状态字节标记，> 让收端能区分「测到 0」和「没测到」。
+
+<figure class="fig">
 <svg viewBox="0 0 760 210" class="dg" role="img" aria-label="图 1：一次完整的采样—上报—休眠周期">
 <text class="ts" x="380" y="24" text-anchor="middle">项目先拆模块，再谈优化</text>
 <rect class="b1" x="25" y="68" width="130" height="46" rx="9"/>
