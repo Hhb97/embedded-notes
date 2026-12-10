@@ -23,7 +23,25 @@ void main(void) {
 }
 ```
 
-限流电阻按 `(VCC - Vf) / If` 估算：5V 电源、红色 LED 压降约 2V、期望 5 mA，则约 600 Ω，取 510 Ω 或 1 kΩ 都能亮。
+限流电阻按 `(VCC - Vf) / If` 估算。把数字代进去算一遍：
+
+```text
+VCC = 5 V，红色 LED 正向压降 Vf ≈ 2 V，希望电流 If = 5 mA
+R = (5 - 2) / 0.005 = 600 Ω
+实际取 510 Ω → If ≈ 5.9 mA；取 1 kΩ → If ≈ 3 mA
+```
+
+两个值都能点亮，差别只是亮度。**不要为了亮而取到 100 Ω**：那时电流 30 mA，已经超过单个 IO 的持续能力，轻则 IO 口电压被拉高导致逻辑电平不对，重则烧端口。
+
+不同颜色的 Vf 差别不小，算的时候别套用红色的 2 V：
+
+| 颜色 | 典型 Vf | 5V 下取 1 kΩ 的电流 |
+| --- | --- | --- |
+| 红 / 黄 | 1.8 ~ 2.2 V | 约 3 mA |
+| 绿 | 2.0 ~ 2.4 V | 约 2.7 mA |
+| 蓝 / 白 | 2.8 ~ 3.4 V | 约 1.8 mA |
+
+所以同一块板子上红绿蓝用同样的电阻，看起来亮度会明显不一样——这不是 LED 坏了。
 
 <figure class="fig">
 <svg viewBox="0 0 760 210" class="dg" role="img" aria-label="图 1：软件消抖的两段确认流程，核心是「变化后等一会儿再读」">
@@ -60,6 +78,50 @@ if (P1_0 == 0) { /* 按键按下 */ }
 
 P0 口没有内部上拉，做输入时必须外接上拉电阻，否则引脚悬空，读数随机。
 
+<figure class="fig">
+<svg viewBox="0 0 760 300" class="dg" role="img" aria-label="图 2：51 准双向 IO 的弱上拉与强下拉结构">
+<text class="th" x="380" y="30" text-anchor="middle">准双向 IO：强下拉配弱上拉</text>
+<line class="l" x1="260" y1="58" x2="430" y2="58"/>
+<text class="ts" x="254" y="62" text-anchor="end">VCC</text>
+<line class="l" x1="345" y1="58" x2="345" y2="76"/>
+<rect class="b1" x="300" y="76" width="90" height="34" rx="7"/>
+<text class="ts" x="345" y="93" text-anchor="middle" dominant-baseline="middle">弱上拉</text>
+<text class="ts" x="400" y="93" dominant-baseline="middle">数十 kΩ</text>
+<line class="l" x1="345" y1="110" x2="345" y2="146"/>
+<circle class="bf" cx="345" cy="146" r="4"/>
+<line class="l" x1="345" y1="146" x2="500" y2="146"/>
+<rect class="b3" x="500" y="128" width="110" height="36" rx="7"/>
+<text class="ts" x="555" y="146" text-anchor="middle" dominant-baseline="middle">引脚 P1.x</text>
+<line class="l" x1="345" y1="146" x2="345" y2="164"/>
+<rect class="b4" x="300" y="164" width="90" height="34" rx="7"/>
+<text class="ts" x="345" y="181" text-anchor="middle" dominant-baseline="middle">强下拉</text>
+<text class="ts" x="400" y="181" dominant-baseline="middle">导通阻抗很低</text>
+<line class="la" x1="196" y1="181" x2="296" y2="181" marker-end="url(#arr-a)"/>
+<text class="ts" x="190" y="185" text-anchor="end">锁存器 D</text>
+<line class="l" x1="345" y1="198" x2="345" y2="222"/>
+<line class="l" x1="320" y1="222" x2="370" y2="222"/>
+<line class="l" x1="328" y1="228" x2="362" y2="228"/>
+<line class="l" x1="336" y1="234" x2="354" y2="234"/>
+<line class="la" x1="555" y1="128" x2="555" y2="104" marker-end="url(#arr-a)"/>
+<rect class="b2" x="500" y="68" width="110" height="34" rx="7"/>
+<text class="ts" x="555" y="85" text-anchor="middle" dominant-baseline="middle">读引脚</text>
+<rect class="bg" x="40" y="248" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="266" text-anchor="middle" dominant-baseline="middle">写 0：强下拉导通，能灌十几 mA——所以 LED 普遍接成低电平点亮</text>
+<text class="ts" x="380" y="284" text-anchor="middle" dominant-baseline="middle">写 1：只剩弱上拉，拉电流只有几十 µA——这也是读输入前必须先写 1 的原因</text>
+</svg>
+<figcaption>图 2：准双向 IO 的内部结构。上下两条通路的能力差了两个数量级，很多习惯做法都由此而来</figcaption>
+</figure>
+
+「读之前先写 1」这条规矩，从结构图上一看就明白：锁存器里是 0 时，**强下拉管一直导通**，引脚被死死按在低电平上，外面无论接什么你读到的都是 0。只有写 1 让下拉管截止，引脚才由弱上拉抬到高电平，这时外部拉低才能被读出来。
+
+同一张图也解释了另外两件事：
+
+- **为什么灌电流远大于拉电流。** 下拉是一只导通阻抗很低的管子，能吸十几 mA；上拉只是个几十 kΩ 的弱电阻，输出高电平时只能提供几十 µA。所以 LED 接成「阳极接 VCC、阴极接 IO、写 0 点亮」才有足够电流。
+- **为什么 P0 做输出也常要外接上拉。** P0 连弱上拉都没有（它要兼做地址总线），写 1 时引脚是高阻态而不是高电平，不接上拉就没法输出有效的高。
+
+> [!CAUTION] 不要把两个 IO 直接对接
+> 一个写 0、一个写 1 时，强下拉管直接对着弱上拉，虽然电流被上拉电阻限制住不至于烧，> 但电平是乱的。两块板子之间通信要共地，并且约定好谁是输出谁是输入。
+
 ## 三、按键消抖
 
 机械触点抖动会产生多次高低变化。软件消抖最简单可靠：
@@ -71,11 +133,42 @@ P0 口没有内部上拉，做输入时必须外接上拉电阻，否则引脚�
 > [!TIP] 别用长延时“等”
 > `delay_ms(20)` 在简单项目里够用，但会阻塞其他任务。多任务场景应改成定时扫描，见 [裸机架构与状态机](#/rtos/baremetal)。
 
+**非阻塞的写法**是在定时器中断里每 10 ms 采一次样，主循环只看结果：
+
+```c
+volatile uint8_t key_state;      // 已消抖的稳定状态
+void timer0_isr(void) interrupt 1 {
+    static uint8_t last, cnt;
+    uint8_t now = KEY_PIN;       // 每 10 ms 进来一次
+    if (now != last) { last = now; cnt = 0; }
+    else if (cnt < 2) {          // 连续 2 次相同才认
+        if (++cnt == 2) key_state = now;
+    }
+}
+```
+
+「连续 2 次相同」意味着抖动要持续超过 20 ms 才会被误认，而机械抖动一般在 5~20 ms，所以这个阈值够用。想更稳就把次数加到 3，代价是按键响应慢 10 ms——**消抖本质上就是在「响应快」和「不误触发」之间选一个延迟**。
+
+硬件消抖是另一条路：按键并联一个 0.1 µF 电容，配合 10 kΩ 上拉，时间常数 τ = 10k × 0.1µ = 1 ms，再串一级施密特触发器整形。它不占 CPU，但每个按键都要加元件，按键多了成本和板面都划不来。所以**少量关键按键用硬件，矩阵键盘一律用软件**。
+
 ## 四、矩阵键盘怎么扫
 
 4×4 键盘用 4 行输出、4 列输入。逐行拉低，读列线，哪列为低就定位到交叉点。
 
 扫描频率 100 Hz 左右就够；太快会浪费 CPU，太慢手感迟钝。扫描时同样要消抖。
+
+矩阵键盘有一个纯软件解决不了的问题叫**鬼键（ghosting）**。当同时按下三个键、而它们恰好构成一个矩形的三个角时，电流会绕着走：第 1 行拉低 → 经按键 A 到第 1 列 → 经按键 B 回到第 2 行 → 经按键 C 到第 2 列，于是你会读到第四个角上「有键按下」，但那里根本没人按。
+
+| 方案 | 做法 | 代价 |
+| --- | --- | --- |
+| 忽略 | 只支持单键，检测到多键就全部丢弃 | 最简单，够用于大多数场合 |
+| 二极管隔离 | 每个按键串一只二极管挡住回流 | 每键多一个元件，支持全键无冲 |
+| 限制组合 | 把需要同时按的键排在同一行 | 布局受限 |
+
+普通设备选第一种就行；只有键盘、游戏手柄这类需要多键同按的才上二极管。
+
+> [!TIP] 扫描时列线要有确定电平
+> 行输出用 51 的准双向口时，非选中行要写 1（高阻），否则多行同时为 0，整个矩阵都是糊的。> 列输入则必须有上拉，没按键时读到 1——P0 做列线时别忘了外接上拉。
 
 ## 例子：按键按一次 LED 翻转一次
 

@@ -22,6 +22,64 @@ summary: 51 串口通信：波特率发生器、发送与接收标志、为什�
 > 51 多是 5V TTL 串口，PC 的 RS232 电平是 ±12V，必须经过 MAX232 之类的转换；与 3.3V MCU 通信也要确认引脚是否容忍 5V。
 
 <figure class="fig">
+<svg viewBox="0 0 760 270" class="dg" role="img" aria-label="图 2：一帧 8N1 UART 数据的位时序与采样点">
+<text class="th" x="380" y="30" text-anchor="middle">一帧 8N1：起始位 + 8 个数据位 + 停止位</text>
+<text class="ts" x="100" y="86" text-anchor="end">空闲高</text>
+<line class="l" x1="106" y1="90" x2="140" y2="90"/>
+<line class="l" x1="140" y1="90" x2="140" y2="130"/>
+<line class="l" x1="140" y1="130" x2="196" y2="130"/>
+<line class="l" x1="196" y1="130" x2="196" y2="90"/>
+<line class="l" x1="196" y1="90" x2="252" y2="90"/>
+<line class="l" x1="252" y1="90" x2="252" y2="130"/>
+<line class="l" x1="252" y1="130" x2="476" y2="130"/>
+<line class="l" x1="476" y1="130" x2="476" y2="90"/>
+<line class="l" x1="476" y1="90" x2="532" y2="90"/>
+<line class="l" x1="532" y1="90" x2="532" y2="130"/>
+<line class="l" x1="532" y1="130" x2="588" y2="130"/>
+<line class="l" x1="588" y1="130" x2="588" y2="90"/>
+<line class="l" x1="588" y1="90" x2="700" y2="90"/>
+<text class="ts" x="168" y="150" text-anchor="middle">起始</text>
+<text class="ts" x="224" y="150" text-anchor="middle">D0</text>
+<text class="ts" x="280" y="150" text-anchor="middle">D1</text>
+<text class="ts" x="336" y="150" text-anchor="middle">D2</text>
+<text class="ts" x="392" y="150" text-anchor="middle">D3</text>
+<text class="ts" x="448" y="150" text-anchor="middle">D4</text>
+<text class="ts" x="504" y="150" text-anchor="middle">D5</text>
+<text class="ts" x="560" y="150" text-anchor="middle">D6</text>
+<text class="ts" x="616" y="150" text-anchor="middle">D7</text>
+<text class="ts" x="672" y="150" text-anchor="middle">停止</text>
+<circle class="bf" cx="224" cy="90" r="4"/>
+<circle class="bf" cx="280" cy="130" r="4"/>
+<circle class="bf" cx="336" cy="130" r="4"/>
+<circle class="bf" cx="392" cy="130" r="4"/>
+<circle class="bf" cx="448" cy="130" r="4"/>
+<circle class="bf" cx="504" cy="130" r="4"/>
+<circle class="bf" cx="560" cy="90" r="4"/>
+<circle class="bf" cx="616" cy="130" r="4"/>
+<line class="la" x1="140" y1="172" x2="196" y2="172"/>
+<text class="ts" x="168" y="188" text-anchor="middle">1 位时间</text>
+<text class="ts" x="380" y="192" text-anchor="middle">实心点是采样时刻：落在每一位的正中间</text>
+<rect class="bg" x="40" y="206" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="224" text-anchor="middle" dominant-baseline="middle">9600 bps 时每位 104 µs，一帧 10 位约 1.04 ms</text>
+<text class="ts" x="380" y="242" text-anchor="middle" dominant-baseline="middle">先发最低位 D0，和人读二进制的顺序相反——看逻辑分析仪时最容易在这里看反</text>
+</svg>
+<figcaption>图 2：8N1 的一帧（这里发的是 0x41）。采样点在位中心，所以双方波特率差到 ±5% 就会采错位</figcaption>
+</figure>
+
+「异步」的意思是**没有时钟线**，双方各用各的时钟。接收方靠起始位的下降沿对齐，然后按约定的波特率，在每一位的**正中间**采样。这就引出一个关键约束：
+
+采到第 9 位（停止位）时，累计误差已经走过了 9.5 个位时间。要保证这一点还落在正确的位里，误差必须小于 0.5 / 9.5 ≈ **5%**。实际还要留余量，所以工程上要求波特率误差控制在 2% 以内。
+
+这解释了 51 开发板为什么普遍用 **11.0592 MHz** 这个看起来很奇怪的晶振：
+
+```text
+11.0592 MHz：11059200 / 12 / 32 / 9600 = 3.0  → 初值 0xFD，误差 0%
+12 MHz     ：12000000 / 12 / 32 / 9600 = 3.26 → 只能取 3，误差约 8.5%
+```
+
+8.5% 已经超过 5% 的上限，所以 12 MHz 晶振配 9600 波特率**必然乱码**。这不是代码写错了，是晶振选错了——很多人第一次调串口卡在这里。
+
+<figure class="fig">
 <svg viewBox="0 0 760 210" class="dg" role="img" aria-label="图 1：串口数据链路，中断只负责把一个字节放进缓冲区">
 <text class="ts" x="380" y="24" text-anchor="middle">异步通信的前提是双方参数完全一致</text>
 <rect class="b1" x="30" y="68" width="150" height="48" rx="9"/>
@@ -65,6 +123,13 @@ void uart_isr(void) interrupt 4 {
 
 接收中断里只做「取一个字节放进缓冲」，帧解析放到主循环。
 
+> [!WARNING] RI 和 TI 共用一个中断入口
+> 51 的串口收和发是同一个中断号（4）。进中断后必须**分别判断** RI 和 TI，> 而且**必须软件清零**——硬件不会帮你清。漏清 RI 会导致一退出中断就立刻再次进入，> 程序看起来像「卡死在中断里」，主循环一句都执行不到。
+
+发送那段 `while (!TI);` 是阻塞的：9600 bps 下发一个字节要等 1.04 ms，发一行 20 字节的日志就是 **20 ms**——这段时间里主循环什么都做不了。打印调试信息之所以经常把时序搞乱，原因就在这里。
+
+改成中断发送就不阻塞了：把数据丢进发送缓冲，由 TI 中断一个一个往外送。代价是要多一个缓冲区和「当前是否正在发送」的状态标志。
+
 ## 三、环形缓冲区
 
 串口字节可能 burst 到达。用固定大小的环形缓冲：`head` 由中断写，`tail` 由主循环读。
@@ -72,6 +137,18 @@ void uart_isr(void) interrupt 4 {
 - 满时丢弃新字节并计数，便于发现溢出；
 - `head` 与 `tail` 用 `volatile`；
 - 帧解析按换行符或固定长度，不依赖「刚好读到一帧」。
+
+缓冲区要多大？按**最坏情况下主循环的响应时间**算：
+
+```text
+9600 bps → 每秒约 960 字节 → 每毫秒约 1 字节
+主循环最慢一轮 20 ms（比如刷一次屏）
+这期间最多来 20 字节 → 缓冲区至少 32 字节（取 2 的幂便于取模）
+```
+
+取 2 的幂还有个好处：`head = (head + 1) & (SIZE - 1)` 比 `% SIZE` 快得多，在 51 上尤其明显（它没有硬件除法）。
+
+**溢出一定要计数，不要静默丢弃。** 缓冲满了还往里塞，最省事的做法是丢掉新字节，但如果不记一笔，现场表现就是「偶尔少一帧数据」，查起来毫无头绪。加一个 `rx_overflow++`，再通过某个命令打印出来，这类问题就从「玄学」变成了「数字」。
 
 ## 四、常见异常定位
 

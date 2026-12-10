@@ -20,6 +20,51 @@ summary: 数码管动态扫描、矩阵键盘行列扫描，以及用 IO 软件�
 - 切换位选前先关段线，避免“鬼影”。
 
 <figure class="fig">
+<svg viewBox="0 0 760 330" class="dg" role="img" aria-label="图 2：动态扫描中鬼影是怎么产生的">
+<text class="th" x="380" y="30" text-anchor="middle">鬼影：切位选的时候段线还亮着</text>
+<text class="ts" x="40" y="86" dominant-baseline="middle">正确</text>
+<rect class="b1" x="140" y="56" width="160" height="28" rx="7"/>
+<text class="ts" x="220" y="70" text-anchor="middle" dominant-baseline="middle">位选 1</text>
+<rect class="b1" x="320" y="56" width="160" height="28" rx="7"/>
+<text class="ts" x="400" y="70" text-anchor="middle" dominant-baseline="middle">位选 2</text>
+<rect class="b2" x="150" y="92" width="140" height="28" rx="7"/>
+<text class="ts" x="220" y="106" text-anchor="middle" dominant-baseline="middle">段数据 1</text>
+<rect class="b2" x="330" y="92" width="140" height="28" rx="7"/>
+<text class="ts" x="400" y="106" text-anchor="middle" dominant-baseline="middle">段数据 2</text>
+<text class="ta" x="500" y="100" dominant-baseline="middle">切换瞬间段线是灭的</text>
+<text class="ts" x="40" y="186" dominant-baseline="middle">错误</text>
+<rect class="b1" x="140" y="156" width="160" height="28" rx="7"/>
+<text class="ts" x="220" y="170" text-anchor="middle" dominant-baseline="middle">位选 1</text>
+<rect class="b1" x="320" y="156" width="160" height="28" rx="7"/>
+<text class="ts" x="400" y="170" text-anchor="middle" dominant-baseline="middle">位选 2</text>
+<rect class="b4" x="150" y="192" width="320" height="28" rx="7"/>
+<text class="ts" x="310" y="206" text-anchor="middle" dominant-baseline="middle">段数据一直有效</text>
+<line class="ld" x1="300" y1="148" x2="300" y2="228"/>
+<text class="ts" x="300" y="244" text-anchor="middle">位 2 被位 1 的段数据点亮 → 鬼影</text>
+<rect class="bg" x="40" y="258" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="276" text-anchor="middle" dominant-baseline="middle">顺序必须是：关段 → 切位选 → 送新段数据 → 开段</text>
+<text class="ts" x="380" y="294" text-anchor="middle" dominant-baseline="middle">整屏 50~100 Hz，8 位数码管每位分到 1.25~2.5 ms，低于 50 Hz 肉眼就能看出闪</text>
+</svg>
+<figcaption>图 2：鬼影不是硬件坏了，是段线在位选切换的那一小段时间里没关</figcaption>
+</figure>
+
+鬼影的成因就是上图第二行：位选已经切到第 2 位了，段线上还留着第 1 位的数据，于是第 2 位在那一小段时间里显示了不属于它的内容。时间虽短，但肉眼能看出来——表现为暗淡的重影，而不是明显的错字。
+
+正确顺序是四步，缺一不可：
+
+```c
+SEG = 0x00;          // ① 关段（先灭）
+BIT_SEL = bit_tab[i]; // ② 切位选
+SEG = seg_tab[buf[i]];// ③ 送新段数据
+// ④ 保持 1~2 ms，下一轮再从 ① 开始
+```
+
+刷新率怎么定：整屏至少 50 Hz 才不闪，8 位数码管就是每秒扫 8×50 = 400 次，每位分到 1 / 400 = 2.5 ms。想更稳可以提到 100 Hz，每位 1.25 ms。**低于 50 Hz 肉眼就能看出闪烁**，尤其是余光扫过或者用手机拍的时候。
+
+> [!TIP] 亮度不够别靠延长点亮时间
+> 动态扫描下每位只亮 1/8 的时间，平均亮度天然只有静态的 1/8。> 想更亮要加大瞬时电流（减小限流电阻）并确认位选管能承受，而不是拉长每位的点亮时间——> 那会直接把刷新率拉低到闪烁。
+
+<figure class="fig">
 <svg viewBox="0 0 760 210" class="dg" role="img" aria-label="图 1：数码管动态扫描的节奏，刷新太慢会闪、切换不关段会有鬼影">
 <text class="ts" x="380" y="24" text-anchor="middle">省 IO 的代价是需要持续扫描</text>
 <rect class="b1" x="30" y="65" width="160" height="50" rx="9"/>
@@ -63,6 +108,24 @@ I2C 只有两根线：SCL（时钟）与 SDA（数据）。主机控制时钟，
 SPI 有四根线：SCK、MOSI、MISO、CS。主机产生时钟，在上升沿或下降沿采样，由 CPOL/CPHA 决定模式。
 
 与 I2C 相比，SPI 没有地址概念，靠 CS 选中从机；速度更快，但线更多，也没有内置应答机制。
+
+两者怎么选，看这张表：
+
+| 维度 | I2C | SPI |
+| --- | --- | --- |
+| 线数 | 2 根（SCL/SDA） | 4 根 + 每个从机一根 CS |
+| 寻址 | 7 位地址，总线上找 | 靠 CS 片选 |
+| 速度 | 100 k / 400 k 常见 | 几 MHz 到几十 MHz |
+| 应答 | 有 ACK，能知道对方在不在 | 无，发出去就不管了 |
+| 上拉 | 必须外接（开漏） | 不需要 |
+| 适合 | 传感器、EEPROM，慢速少量数据 | 屏幕、Flash，大批量数据 |
+
+一句话概括：**线少、要知道对方在不在、速度不高 → I2C；要快、数据量大 → SPI。**
+
+软件模拟时还有一个实际差别：I2C 要在每个字节后读 ACK，所以 SDA 要在输入输出之间来回切换；SPI 的 MOSI 和 MISO 是分开的两根线，方向固定，代码反而更简单。**第一次写软件模拟总线，建议先从 SPI 入手。**
+
+> [!TIP] CPOL / CPHA 记不住就看两件事
+> CPOL 决定**空闲时 SCK 是高还是低**，CPHA 决定**在第一个边沿还是第二个边沿采样**。> 四种组合里最常用的是模式 0（空闲低、第一个上升沿采样）。接错了现象很典型：> 数据整体错位一位，或者读回来全是 0x00 / 0xFF。
 
 ## 例子：数码管显示 1234
 

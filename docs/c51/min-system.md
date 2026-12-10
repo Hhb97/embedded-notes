@@ -24,6 +24,46 @@ summary: 51 最小系统的三件套：电源、晶振、复位。讲清机器�
 > 超过一半的「程序不跑」是电源、复位或晶振问题。上电后先量 VCC，再看 RST 是否回到低电平。
 
 <figure class="fig">
+<svg viewBox="0 0 760 320" class="dg" role="img" aria-label="图 2：上电时序，复位必须等晶振稳定后才释放">
+<text class="th" x="380" y="30" text-anchor="middle">上电那几十毫秒里发生了什么</text>
+<text class="ts" x="40" y="76" dominant-baseline="middle">VCC</text>
+<line class="l" x1="120" y1="96" x2="140" y2="96"/>
+<line class="l" x1="140" y1="96" x2="200" y2="56"/>
+<line class="l" x1="200" y1="56" x2="660" y2="56"/>
+<text class="ts" x="40" y="130" dominant-baseline="middle">晶振</text>
+<rect class="bg" x="120" y="114" width="120" height="32" rx="7"/>
+<text class="ts" x="180" y="130" text-anchor="middle" dominant-baseline="middle">未起振</text>
+<rect class="b2" x="240" y="114" width="420" height="32" rx="7"/>
+<text class="ts" x="450" y="130" text-anchor="middle" dominant-baseline="middle">稳定振荡</text>
+<text class="ts" x="40" y="186" dominant-baseline="middle">RST</text>
+<line class="l" x1="120" y1="206" x2="140" y2="206"/>
+<line class="l" x1="140" y1="206" x2="140" y2="166"/>
+<line class="l" x1="140" y1="166" x2="420" y2="166"/>
+<line class="l" x1="420" y1="166" x2="420" y2="206"/>
+<line class="l" x1="420" y1="206" x2="660" y2="206"/>
+<text class="ts" x="40" y="250" dominant-baseline="middle">PC</text>
+<line class="ld" x1="120" y1="250" x2="420" y2="250"/>
+<text class="ts" x="270" y="242" text-anchor="middle">不确定</text>
+<line class="l" x1="420" y1="250" x2="660" y2="250"/>
+<text class="ts" x="545" y="242" text-anchor="middle">从 0000H 开始执行</text>
+<line class="ld" x1="240" y1="54" x2="240" y2="262"/>
+<text class="ts" x="240" y="48" text-anchor="middle">晶振起振</text>
+<line class="ld" x1="420" y1="54" x2="420" y2="262"/>
+<text class="ts" x="420" y="48" text-anchor="middle">复位释放</text>
+<rect class="bg" x="40" y="274" width="680" height="42" rx="9"/>
+<text class="ts" x="380" y="292" text-anchor="middle" dominant-baseline="middle">复位必须等到晶振稳定起振之后才释放，否则 CPU 从不确定状态开始跑</text>
+<text class="ts" x="380" y="310" text-anchor="middle" dominant-baseline="middle">现象是「有时能跑、有时不能」——RC 取大些，10 µF + 10 kΩ 约 100 ms</text>
+</svg>
+<figcaption>图 2：上电时序。三件套不是并列关系，而是有先后的——这决定了复位电路该取多大</figcaption>
+</figure>
+
+这四件套不是并列关系，而是**有先后的**：电源先稳住，晶振才能起振；晶振稳定振荡之后，复位才能释放；复位一释放，PC 归零，程序从 `0000H` 开始跑。任何一步提前，后面都站不住。
+
+最常见的就是**复位释放得太早**。晶振从上电到稳定振荡需要几毫秒到几十毫秒（石英晶体要「起振」，不是通电就有波形），如果 RC 时间常数太小，复位在晶振还没稳的时候就撤了，CPU 拿着不稳定的时钟去取第一条指令，结果就是**有时能跑、有时不能**——而且室温、电源上电速度稍微一变，表现还会跟着变。
+
+取值上留足余量：10 µF 配 10 kΩ，时间常数 τ = 100 ms，远大于晶振起振所需，上电成功率最稳。很多开发板用 10 µF + 10 kΩ 就是这个道理。
+
+<figure class="fig">
 <svg viewBox="0 0 760 210" class="dg" role="img" aria-label="图 1：51 最小系统四件套，先确认电源和复位再怀疑程序">
 <text class="ts" x="380" y="24" text-anchor="middle">能烧进去 ≠ 能跑起来</text>
 <rect class="b1" x="30" y="70" width="150" height="48" rx="9"/>
@@ -55,13 +95,39 @@ summary: 51 最小系统的三件套：电源、晶振、复位。讲清机器�
 - 机器周期 = 12 × 83.3 ns = 1 us；
 - 多数指令需要 1～2 个机器周期。
 
-所以老代码里 `for(i=0;i<110;i++);` 常用来粗略延时 1 ms——它依赖编译器与优化等级，**只能用于粗略等待**，精确时序必须用定时器。
+所以老代码里 `for(i=0;i&lt;110;i++);` 常用来粗略延时 1 ms。但这个数字是**试出来的，不是算出来的**：
+
+```text
+12 MHz 12T 内核：1 个机器周期 = 1 µs
+空循环一轮大约 8~9 个机器周期（取决于编译器怎么生成）
+110 轮 ≈ 900~1000 µs ≈ 1 ms
+```
+
+它有三个致命依赖：**编译器**（Keil 和 SDCC 生成的循环指令数不同）、**优化等级**（开了优化可能整个循环被删掉）、**晶振频率**（换成 11.0592 MHz 就差 8%）。所以它只配用来「上电闪一下灯」这种不在乎精度的场合。
+
+> [!CAUTION] 空循环可能被优化掉
+> `for(i=0;i&lt;110;i++);` 里 `i` 没有任何副作用，编译器完全有权把整个循环删掉。> 把 `i` 声明成 `volatile` 能阻止这件事，但更好的做法是从一开始就用定时器。
+
+需要准确时序时只有一条路：**用定时器**。它由硬件计数，和编译器、优化等级都无关，见 [定时器与中断](#/c51/timer-irq)。
 
 ## 三、复位后发生了什么
 
 复位把 PC 清零、IO 口恢复为高电平、部分寄存器回到默认值。程序从 `0000H` 开始执行。
 
 如果复位电路时间常数太小，晶振还没起振就结束复位，程序会从不确定状态开始——表现是「有时能跑，有时不能」。
+
+复位后的默认状态有几条值得记住，因为它们会影响你开机第一秒看到的现象：
+
+| 项目 | 复位后的值 | 实际影响 |
+| --- | --- | --- |
+| PC | 0000H | 从程序最开头执行 |
+| P0~P3 | 全为 0xFF（高电平） | 接了低电平点亮的 LED 会**全灭**，这是正常的 |
+| SP | 07H | 栈从 08H 往上长，和工作寄存器区挨着 |
+| 中断使能 | 全关 | 不手动开 EA，任何中断都不会进 |
+| 定时器 | 停止 | TR0/TR1 要自己置 1 |
+
+> [!TIP] 用 LED 判断复位是否正常
+> 把一只 LED 接成低电平点亮。上电瞬间它应该是灭的（P1 复位为 0xFF），> 然后才被你的初始化代码点亮。如果上电就常亮不灭，说明**程序根本没跑起来**，> 引脚还停在复位状态——这一眼就能把「程序逻辑错」和「根本没启动」区分开。
 
 ## 四、烧录不成功先查什么
 
