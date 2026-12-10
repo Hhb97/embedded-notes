@@ -90,6 +90,48 @@ fc = 1 / (2πRC) ≈ 1.6 kHz
 
 若传感器输出是数字信号，改用 MOS 电平转换电路；分压只适合模拟量或低速信号。
 
+<figure class="fig">
+<svg viewBox="0 0 760 290" class="dg" role="img" aria-label="图 2：三种电平转换方案的适用范围对比">
+<text class="th" x="380" y="30" text-anchor="middle">三种电平转换，先问方向和速度</text>
+<rect class="b1" x="36" y="56" width="224" height="170" rx="9"/>
+<text class="tb" x="148" y="82" text-anchor="middle" dominant-baseline="middle">电阻分压</text>
+<text class="ts" x="148" y="114" text-anchor="middle" dominant-baseline="middle">两个电阻分压</text>
+<text class="ts" x="148" y="142" text-anchor="middle" dominant-baseline="middle">方向：单向 5V→3.3V</text>
+<text class="ts" x="148" y="170" text-anchor="middle" dominant-baseline="middle">速度：受 RC 限制，慢</text>
+<text class="ts" x="148" y="198" text-anchor="middle" dominant-baseline="middle">场合：模拟量、低速</text>
+<rect class="b2" x="282" y="56" width="224" height="170" rx="9"/>
+<text class="tb" x="394" y="82" text-anchor="middle" dominant-baseline="middle">MOS 双向</text>
+<text class="ts" x="394" y="114" text-anchor="middle" dominant-baseline="middle">一只 NMOS + 两端上拉</text>
+<text class="ts" x="394" y="142" text-anchor="middle" dominant-baseline="middle">方向：双向自动</text>
+<text class="ts" x="394" y="170" text-anchor="middle" dominant-baseline="middle">速度：几百 kHz</text>
+<text class="ts" x="394" y="198" text-anchor="middle" dominant-baseline="middle">场合：I2C 这类开漏总线</text>
+<rect class="b5" x="528" y="56" width="224" height="170" rx="9"/>
+<text class="tb" x="640" y="82" text-anchor="middle" dominant-baseline="middle">专用转换芯片</text>
+<text class="ts" x="640" y="114" text-anchor="middle" dominant-baseline="middle">电平转换 IC</text>
+<text class="ts" x="640" y="142" text-anchor="middle" dominant-baseline="middle">方向：按型号定</text>
+<text class="ts" x="640" y="170" text-anchor="middle" dominant-baseline="middle">速度：可到几十 MHz</text>
+<text class="ts" x="640" y="198" text-anchor="middle" dominant-baseline="middle">场合：SPI、并行总线</text>
+<rect class="bg" x="40" y="240" width="680" height="42" rx="9"/>
+<text class="ts" x="380" y="258" text-anchor="middle" dominant-baseline="middle">分压只适合模拟量和低速单向信号，用它接 SPI 时钟一定出问题</text>
+<text class="ts" x="380" y="276" text-anchor="middle" dominant-baseline="middle">双向总线（I2C）只能用 MOS 方案或专用芯片，分压做不到双向</text>
+</svg>
+<figcaption>图 2：选哪种只看两件事——信号是单向还是双向，速度有多快</figcaption>
+</figure>
+
+分压为什么只能做低速：R1 和 R2 的并联电阻，加上后级输入电容和走线电容，构成一个低通。按上面的 2 kΩ 和 3.3 kΩ 算：
+
+```text
+R_并 = 2k ∥ 3.3k ≈ 1.24 kΩ
+后级输入电容 + 走线电容按 20 pF 估
+f_c = 1 / (2π × 1240 × 20p) ≈ 6.4 MHz
+```
+看起来够快？但要让方波边沿基本不变形，信号频率得比 f_c 低一个数量级以上，也就是**几百 kHz 以内**。拿它接 SPI 时钟（动辄几 MHz）就会发现波形变成了圆角三角，接收端采样全错。
+
+双向总线（I2C）更是分压做不到的：SDA 两端都可能拉低，分压网络没有方向概念。这种场合只能用 **NMOS 双向电平转换**：一只 N 沟道 MOS，栅极接低压侧电源，源极接低压侧、漏极接高压侧，两边各自上拉。它利用 MOS 的体二极管实现双向，是 I2C 跨电平的标准做法。
+
+> [!WARNING] 先查引脚是不是 5V 容忍
+> 有些 3.3 V MCU 的部分引脚标了「5V tolerant」，可以直接接 5 V 信号，不用转换电路。> 但**模拟输入（ADC）和部分特殊功能引脚通常不容忍**，接上去会损坏。> 动手前先在数据手册的引脚表里确认这一列。
+
 ## 四、输入保护
 
 现场接线可能接错、浪涌或带静电。最小保护：

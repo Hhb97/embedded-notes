@@ -88,6 +88,48 @@ summary: 用 MOS 管驱动继电器与电机的低边开关电路：栅极电阻
 > [!CAUTION] 极性接反会短路
 > 二极管接反相当于直接把 VCC 通过二极管接到 MOS，上电就短路。焊接后务必用万用表二极管档确认方向。
 
+<figure class="fig">
+<svg viewBox="0 0 760 340" class="dg" role="img" aria-label="图 2：有无续流二极管时 MOS 漏极电压的差别">
+<text class="th" x="380" y="30" text-anchor="middle">断电瞬间，漏极电压去了哪里</text>
+<line class="ld" x1="300" y1="52" x2="300" y2="272"/>
+<text class="ts" x="300" y="46" text-anchor="middle">关断瞬间</text>
+<text class="ts" x="40" y="110" dominant-baseline="middle">无续流二极管</text>
+<line class="ld" x1="150" y1="110" x2="650" y2="110"/>
+<text class="ts" x="658" y="110" dominant-baseline="middle">VCC</text>
+<line class="l" x1="150" y1="150" x2="300" y2="150"/>
+<line class="l" x1="300" y1="150" x2="300" y2="56"/>
+<line class="l" x1="300" y1="56" x2="318" y2="92"/>
+<line class="l" x1="318" y1="92" x2="336" y2="106"/>
+<line class="l" x1="336" y1="106" x2="370" y2="110"/>
+<line class="l" x1="370" y1="110" x2="650" y2="110"/>
+<text class="ta" x="400" y="62" dominant-baseline="middle">尖峰可达上百伏</text>
+<text class="ts" x="40" y="250" dominant-baseline="middle">有续流二极管</text>
+<line class="ld" x1="150" y1="210" x2="650" y2="210"/>
+<text class="ts" x="658" y="210" dominant-baseline="middle">VCC</text>
+<line class="l" x1="150" y1="250" x2="300" y2="250"/>
+<line class="l" x1="300" y1="250" x2="300" y2="204"/>
+<line class="l" x1="300" y1="204" x2="650" y2="210"/>
+<text class="ta" x="330" y="196" dominant-baseline="middle">钳在 VCC + 0.7 V</text>
+<rect class="bg" x="40" y="280" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="298" text-anchor="middle" dominant-baseline="middle">电感电流不能突变，断电瞬间 L·di/dt 把漏极顶到远超 MOS 耐压的电压</text>
+<text class="ts" x="380" y="316" text-anchor="middle" dominant-baseline="middle">续流二极管给这股电流一条回路——它不是可选项，是 MOS 的保命件</text>
+</svg>
+<figcaption>图 2：两条波形的差别就是一只二极管。上面那根尖峰是击穿 MOS 的真凶</figcaption>
+</figure>
+
+为什么会有尖峰，用电感的基本关系就能看出来：$u = L\,\mathrm{d}i/\mathrm{d}t$。MOS 关断时电流在微秒级甚至纳秒级内归零，`di/dt` 极大，于是 `u` 可以轻松冲到几十上百伏。一只 30 V 耐压的 MOS 遇到这种尖峰，一次就可能击穿。
+
+加上续流二极管后，电流在线圈和二极管组成的回路里继续流，慢慢被线圈电阻消耗掉，漏极电压被钳在 `VCC + 0.7 V`。代价是**释放变慢**——继电器断开时间会延长几毫秒。
+
+| 方案 | 钳位电压 | 释放速度 | 适用 |
+| --- | --- | --- | --- |
+| 只用二极管 | VCC + 0.7 V | 最慢 | 普通继电器，最常见 |
+| 二极管串电阻 | VCC + I·R | 中等 | 需要快一点的场合 |
+| TVS / 齐纳 | 钳到指定电压 | 快 | 高速开关、对释放时间敏感 |
+
+> [!TIP] 二极管选型按两个数
+> 耐压要大于 VCC 的两倍（12 V 系统选 1N4148 的 100 V 或 1N4007 的 1000 V 都行），> 正向电流要大于线圈工作电流。开关频率高时还要选快恢复二极管，> 1N4007 的反向恢复时间有几微秒，PWM 驱动电机时太慢，应该用肖特基或快恢复管。
+
 ## 四、驱动直流电机
 
 电机与继电器类似，但要考虑正反转，通常用 H 桥（如 L298N、TB6612）。

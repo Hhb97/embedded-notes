@@ -97,6 +97,46 @@ summary: 51 最小系统的完整电路图：晶振负载电容、上电复位�
 - **EA**：接 VCC，使用内部程序存储器；
 - **去耦**：100 nF 紧贴 VCC/GND 引脚。
 
+<figure class="fig">
+<svg viewBox="0 0 760 310" class="dg" role="img" aria-label="图 2：不同容值的去耦电容各自覆盖的频段">
+<text class="th" x="380" y="30" text-anchor="middle">去耦不是一个电容的事，是一组电容分工</text>
+<text class="ts" x="230" y="62" text-anchor="middle">10 µF 电解 / 钽</text>
+<rect class="b1" x="140" y="70" width="180" height="28" rx="7"/>
+<text class="ts" x="230" y="84" text-anchor="middle" dominant-baseline="middle">低频纹波、负载突变</text>
+<text class="ts" x="385" y="106" text-anchor="middle">0.1 µF 陶瓷</text>
+<rect class="b2" x="270" y="114" width="230" height="28" rx="7"/>
+<text class="ts" x="385" y="128" text-anchor="middle" dominant-baseline="middle">中频开关噪声（最关键）</text>
+<text class="ts" x="535" y="150" text-anchor="middle">1 nF 小封装</text>
+<rect class="b3" x="450" y="158" width="170" height="28" rx="7"/>
+<text class="ts" x="535" y="172" text-anchor="middle" dominant-baseline="middle">高频边沿</text>
+<line class="l" x1="120" y1="220" x2="660" y2="220" marker-end="url(#arr)"/>
+<text class="ts" x="668" y="220" dominant-baseline="middle">f</text>
+<line class="l" x1="140" y1="216" x2="140" y2="224"/>
+<text class="ts" x="140" y="240" text-anchor="middle">1k</text>
+<line class="l" x1="230" y1="216" x2="230" y2="224"/>
+<text class="ts" x="230" y="240" text-anchor="middle">10k</text>
+<line class="l" x1="320" y1="216" x2="320" y2="224"/>
+<text class="ts" x="320" y="240" text-anchor="middle">100k</text>
+<line class="l" x1="410" y1="216" x2="410" y2="224"/>
+<text class="ts" x="410" y="240" text-anchor="middle">1M</text>
+<line class="l" x1="500" y1="216" x2="500" y2="224"/>
+<text class="ts" x="500" y="240" text-anchor="middle">10M</text>
+<line class="l" x1="590" y1="216" x2="590" y2="224"/>
+<text class="ts" x="590" y="240" text-anchor="middle">100M</text>
+<rect class="bg" x="40" y="256" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="274" text-anchor="middle" dominant-baseline="middle">电容有寄生电感，超过自谐振频率后反而变成电感——所以要大小搭配</text>
+<text class="ts" x="380" y="292" text-anchor="middle" dominant-baseline="middle">小电容管高频，但只有贴近引脚才有效：回路面积一大，它就提前失效</text>
+</svg>
+<figcaption>图 2：三档容值覆盖三个频段。只放一个 10 µF，高频那一段等于没去耦</figcaption>
+</figure>
+
+为什么不能只放一个大电容？因为**电容不是理想电容**：引脚和走线带来寄生电感，超过自谐振频率之后，它的阻抗随频率上升，表现得像个电感，对更高频的噪声就没用了。容量越大的电容，封装通常也越大，寄生电感越大，自谐振频率越低。
+
+所以实际做法是**大小搭配**：10 µF 管电源进板处的低频纹波和负载突变，0.1 µF 贴在每个芯片的电源引脚边上管中频，高速电路再并一个 1 nF 管高频边沿。51 这种低速芯片，电源入口一个 10 µF 加芯片边上一个 100 nF 就够了。
+
+> [!IMPORTANT] 位置比容值重要得多
+> 0.1 µF 贴在引脚旁，和同一个 0.1 µF 放在板子另一头，效果差一个数量级——> 差别全在「引脚 → 电容 → 地 → 回引脚」这一圈的回路面积上。> 布线时去耦电容要第一个摆，而不是最后找空位塞进去。
+
 ## 二、晶振负载电容怎么取
 
 晶振标称的负载电容 CL（常见 12～20 pF）由两颗外接电容串联决定：
