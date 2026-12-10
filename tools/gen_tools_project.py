@@ -2,6 +2,279 @@
 """生成「工具与调试」「项目实战」「深入与可靠性」共 9 篇。"""
 from pagegen import write, fig
 
+# 页内第二张图：手写 SVG（pagegen.fig 只画单行方块流程图）。
+# 规范见 WRITING_GUIDE.md：figure 内不能有空行，svg 不写 width/height，颜色只用 class。
+FIG_TOOLCHAIN = '''<figure class="fig">
+<svg viewBox="0 0 760 300" class="dg" role="img" aria-label="图 2：从源码到烧录文件，每一步产出什么">
+<text class="th" x="380" y="30" text-anchor="middle">每一步的产物，决定了出错时该看哪个文件</text>
+<rect class="b1" x="30" y="62" width="110" height="46" rx="9"/>
+<text class="ts" x="85" y="85" text-anchor="middle" dominant-baseline="middle">.c / .h</text>
+<line class="la" x1="140" y1="85" x2="166" y2="85" marker-end="url(#arr-a)"/>
+<rect class="b2" x="170" y="62" width="110" height="46" rx="9"/>
+<text class="ts" x="225" y="85" text-anchor="middle" dominant-baseline="middle">.o 目标文件</text>
+<line class="la" x1="280" y1="85" x2="306" y2="85" marker-end="url(#arr-a)"/>
+<rect class="b3" x="310" y="62" width="130" height="46" rx="9"/>
+<text class="ts" x="375" y="85" text-anchor="middle" dominant-baseline="middle">.elf 带调试信息</text>
+<line class="la" x1="440" y1="85" x2="466" y2="85" marker-end="url(#arr-a)"/>
+<rect class="b5" x="470" y="62" width="130" height="46" rx="9"/>
+<text class="ts" x="535" y="85" text-anchor="middle" dominant-baseline="middle">.hex / .bin</text>
+<line class="la" x1="600" y1="85" x2="626" y2="85" marker-end="url(#arr-a)"/>
+<rect class="b1" x="630" y="62" width="100" height="46" rx="9"/>
+<text class="ts" x="680" y="85" text-anchor="middle" dominant-baseline="middle">烧进芯片</text>
+<text class="ts" x="155" y="130" text-anchor="middle">编译</text>
+<text class="ts" x="295" y="130" text-anchor="middle">链接</text>
+<text class="ts" x="455" y="130" text-anchor="middle">objcopy</text>
+<text class="ts" x="615" y="130" text-anchor="middle">下载</text>
+<rect class="bg" x="30" y="150" width="350" height="86" rx="9"/>
+<text class="tb" x="205" y="172" text-anchor="middle" dominant-baseline="middle">报错在哪一步</text>
+<text class="ts" x="205" y="196" text-anchor="middle" dominant-baseline="middle">undefined reference → 链接步</text>
+<text class="ts" x="205" y="218" text-anchor="middle" dominant-baseline="middle">语法 / 类型错误 → 编译步</text>
+<rect class="bg" x="400" y="150" width="330" height="86" rx="9"/>
+<text class="tb" x="565" y="172" text-anchor="middle" dominant-baseline="middle">调试要用哪个文件</text>
+<text class="ts" x="565" y="196" text-anchor="middle" dominant-baseline="middle">.elf 才有符号表和行号</text>
+<text class="ts" x="565" y="218" text-anchor="middle" dominant-baseline="middle">.bin 只有裸数据，无法反查</text>
+<rect class="bg" x="40" y="250" width="680" height="42" rx="9"/>
+<text class="ts" x="380" y="268" text-anchor="middle" dominant-baseline="middle">链接脚本决定代码和数据落在哪个地址，它是 .elf 这一步的关键输入</text>
+<text class="ts" x="380" y="286" text-anchor="middle" dominant-baseline="middle">烧录给芯片的是 .bin，但定位问题要留着对应那一版的 .elf 和 .map</text>
+</svg>
+<figcaption>图 2：四段流水线。看懂报错属于哪一段，能省掉大半查错时间</figcaption>
+</figure>'''
+
+FIG_GIT_SCOPE = '''<figure class="fig">
+<svg viewBox="0 0 760 300" class="dg" role="img" aria-label="图 2：固件工程里该提交和该忽略的文件">
+<text class="th" x="380" y="30" text-anchor="middle">判断标准：能不能由别的文件重新生成</text>
+<rect class="b2" x="36" y="56" width="340" height="190" rx="10"/>
+<text class="tb" x="206" y="80" text-anchor="middle" dominant-baseline="middle">要提交（人写的 / 决定结果的）</text>
+<text class="ts" x="206" y="110" text-anchor="middle" dominant-baseline="middle">源码与头文件 .c / .h</text>
+<text class="ts" x="206" y="136" text-anchor="middle" dominant-baseline="middle">启动文件、链接脚本 .ld / .sct</text>
+<text class="ts" x="206" y="162" text-anchor="middle" dominant-baseline="middle">构建脚本 Makefile / CMakeLists</text>
+<text class="ts" x="206" y="188" text-anchor="middle" dominant-baseline="middle">platformio.ini、CubeMX 的 .ioc</text>
+<text class="ts" x="206" y="214" text-anchor="middle" dominant-baseline="middle">用到的第三方库源码或版本号</text>
+<rect class="b4" x="384" y="56" width="340" height="190" rx="10"/>
+<text class="tb" x="554" y="80" text-anchor="middle" dominant-baseline="middle">要忽略（能重新生成的）</text>
+<text class="ts" x="554" y="110" text-anchor="middle" dominant-baseline="middle">编译产物 .o / .elf / .hex / .bin</text>
+<text class="ts" x="554" y="136" text-anchor="middle" dominant-baseline="middle">构建目录 build / Debug / Release</text>
+<text class="ts" x="554" y="162" text-anchor="middle" dominant-baseline="middle">IDE 个人配置与窗口状态</text>
+<text class="ts" x="554" y="188" text-anchor="middle" dominant-baseline="middle">.map / .lst 等中间报告</text>
+<text class="ts" x="554" y="214" text-anchor="middle" dominant-baseline="middle">本地路径、密钥、串口号配置</text>
+<rect class="bg" x="40" y="260" width="680" height="34" rx="9"/>
+<text class="ts" x="380" y="277" text-anchor="middle" dominant-baseline="middle">例外：发布出去的那一版 .bin 和 .map 要单独归档，不进仓库但要留得住</text>
+</svg>
+<figcaption>图 2：一条判断线就够——这个文件丢了，能不能用仓库里剩下的东西原样造回来</figcaption>
+</figure>'''
+
+FIG_FAULT_STACK = '''<figure class="fig">
+<svg viewBox="0 0 760 330" class="dg" role="img" aria-label="图 2：Cortex-M 进异常时自动压栈的八个寄存器">
+<text class="th" x="380" y="30" text-anchor="middle">出错现场就在栈里，PC 告诉你死在哪一行</text>
+<text class="ts" x="150" y="58" text-anchor="middle">栈顶（SP 指向这里）</text>
+<rect class="b1" x="60" y="70" width="180" height="26" rx="5"/>
+<text class="tm" x="150" y="83" text-anchor="middle" dominant-baseline="middle">R0</text>
+<rect class="b1" x="60" y="100" width="180" height="26" rx="5"/>
+<text class="tm" x="150" y="113" text-anchor="middle" dominant-baseline="middle">R1</text>
+<rect class="b1" x="60" y="130" width="180" height="26" rx="5"/>
+<text class="tm" x="150" y="143" text-anchor="middle" dominant-baseline="middle">R2</text>
+<rect class="b1" x="60" y="160" width="180" height="26" rx="5"/>
+<text class="tm" x="150" y="173" text-anchor="middle" dominant-baseline="middle">R3</text>
+<rect class="b1" x="60" y="190" width="180" height="26" rx="5"/>
+<text class="tm" x="150" y="203" text-anchor="middle" dominant-baseline="middle">R12</text>
+<rect class="b3" x="60" y="220" width="180" height="26" rx="5"/>
+<text class="tm" x="150" y="233" text-anchor="middle" dominant-baseline="middle">LR</text>
+<rect class="b4" x="60" y="250" width="180" height="26" rx="5"/>
+<text class="tm" x="150" y="263" text-anchor="middle" dominant-baseline="middle">PC</text>
+<rect class="b1" x="60" y="280" width="180" height="26" rx="5"/>
+<text class="tm" x="150" y="293" text-anchor="middle" dominant-baseline="middle">xPSR</text>
+<line class="la" x1="244" y1="233" x2="300" y2="233" marker-end="url(#arr-a)"/>
+<text class="ta" x="306" y="233" dominant-baseline="middle">调用者的返回地址——谁调用了出错的函数</text>
+<line class="la" x1="244" y1="263" x2="300" y2="263" marker-end="url(#arr-a)"/>
+<text class="ta" x="306" y="263" dominant-baseline="middle">出错指令的地址——拿它去 .map 里查行号</text>
+<rect class="bg" x="300" y="70" width="420" height="140" rx="9"/>
+<text class="tb" x="510" y="92" text-anchor="middle" dominant-baseline="middle">怎么把这八个字拿出来</text>
+<text class="ts" x="510" y="118" text-anchor="middle" dominant-baseline="middle">看 LR 的 bit2：0 用 MSP，1 用 PSP</text>
+<text class="ts" x="510" y="142" text-anchor="middle" dominant-baseline="middle">按这个栈指针取出整个帧，重点读 PC</text>
+<text class="ts" x="510" y="166" text-anchor="middle" dominant-baseline="middle">再查 CFSR 知道是取指、访存还是除零</text>
+<text class="ts" x="510" y="190" text-anchor="middle" dominant-baseline="middle">把 PC 和 CFSR 存进 Flash，现场也能查</text>
+</svg>
+<figcaption>图 2：HardFault 不是黑盒。硬件已经把现场压进栈了，关键是知道去哪儿取</figcaption>
+</figure>'''
+
+FIG_FLASH_LAYOUT = '''<figure class="fig">
+<svg viewBox="0 0 760 310" class="dg" role="img" aria-label="图 2：Bootloader 与 App 的 Flash 分区和跳转时的向量表重定位">
+<text class="th" x="380" y="30" text-anchor="middle">两段程序共用一块 Flash，各有各的向量表</text>
+<text class="ts" x="46" y="80" dominant-baseline="middle">0x08000000</text>
+<rect class="b1" x="150" y="62" width="200" height="54" rx="9"/>
+<text class="tb" x="250" y="80" text-anchor="middle" dominant-baseline="middle">Bootloader</text>
+<text class="ts" x="250" y="100" text-anchor="middle" dominant-baseline="middle">上电先跑这里，不轻易升级</text>
+<text class="ts" x="46" y="146" dominant-baseline="middle">0x08008000</text>
+<rect class="b2" x="150" y="128" width="200" height="54" rx="9"/>
+<text class="tb" x="250" y="146" text-anchor="middle" dominant-baseline="middle">App</text>
+<text class="ts" x="250" y="166" text-anchor="middle" dominant-baseline="middle">业务代码，可被覆盖升级</text>
+<text class="ts" x="46" y="212" dominant-baseline="middle">0x0803F800</text>
+<rect class="b3" x="150" y="194" width="200" height="54" rx="9"/>
+<text class="tb" x="250" y="212" text-anchor="middle" dominant-baseline="middle">参数区</text>
+<text class="ts" x="250" y="232" text-anchor="middle" dominant-baseline="middle">升级标志、版本号、配置</text>
+<line class="la" x1="350" y1="89" x2="400" y2="140" marker-end="url(#arr-a)"/>
+<rect class="bg" x="400" y="62" width="320" height="186" rx="9"/>
+<text class="tb" x="560" y="86" text-anchor="middle" dominant-baseline="middle">跳转时必须做的四件事</text>
+<text class="ts" x="560" y="114" text-anchor="middle" dominant-baseline="middle">① 关中断，停掉已开的外设</text>
+<text class="ts" x="560" y="140" text-anchor="middle" dominant-baseline="middle">② SCB-&gt;VTOR 指向 App 起始地址</text>
+<text class="ts" x="560" y="166" text-anchor="middle" dominant-baseline="middle">③ 用 App 向量表第 0 项设 MSP</text>
+<text class="ts" x="560" y="192" text-anchor="middle" dominant-baseline="middle">④ 取第 1 项作为入口地址跳过去</text>
+<text class="ta" x="560" y="222" text-anchor="middle" dominant-baseline="middle">漏掉 ② 的后果：中断跳回 Bootloader</text>
+<rect class="bg" x="40" y="262" width="680" height="42" rx="9"/>
+<text class="ts" x="380" y="280" text-anchor="middle" dominant-baseline="middle">App 的链接脚本起始地址必须和这里的分区一致，否则跳过去就跑飞</text>
+<text class="ts" x="380" y="298" text-anchor="middle" dominant-baseline="middle">跳转前先校验 App 的栈顶值是否落在 RAM 范围内，这一步能挡住大部分变砖</text>
+</svg>
+<figcaption>图 2：分区表和链接脚本必须对得上。向量表重定位是最容易漏的一步</figcaption>
+</figure>'''
+
+FIG_PID_STEP = '''<figure class="fig">
+<svg viewBox="0 0 760 310" class="dg" role="img" aria-label="图 2：只用 P、加上 I、再加上 D 的阶跃响应对比">
+<text class="th" x="380" y="30" text-anchor="middle">三项各治一个毛病</text>
+<line class="l" x1="110" y1="240" x2="680" y2="240" marker-end="url(#arr)"/>
+<line class="l" x1="110" y1="240" x2="110" y2="60" marker-end="url(#arr)"/>
+<text class="ts" x="688" y="240" dominant-baseline="middle">t</text>
+<line class="ld" x1="110" y1="100" x2="660" y2="100"/>
+<text class="ts" x="668" y="100" dominant-baseline="middle">目标值</text>
+<line class="l" x1="130" y1="240" x2="190" y2="140"/>
+<line class="l" x1="190" y1="140" x2="260" y2="128"/>
+<line class="l" x1="260" y1="128" x2="660" y2="126"/>
+<text class="ts" x="500" y="142" dominant-baseline="middle">只用 P：留一截稳态误差</text>
+<line class="l" x1="130" y1="240" x2="200" y2="112"/>
+<line class="l" x1="200" y1="112" x2="240" y2="74"/>
+<line class="l" x1="240" y1="74" x2="300" y2="112"/>
+<line class="l" x1="300" y1="112" x2="360" y2="94"/>
+<line class="l" x1="360" y1="94" x2="440" y2="102"/>
+<line class="l" x1="440" y1="102" x2="660" y2="100"/>
+<text class="ts" x="250" y="62" text-anchor="middle">加 I：误差被消掉，但超调了</text>
+<line class="la" x1="130" y1="240" x2="210" y2="118"/>
+<line class="la" x1="210" y1="118" x2="270" y2="98"/>
+<line class="la" x1="270" y1="98" x2="340" y2="101"/>
+<line class="la" x1="340" y1="101" x2="660" y2="100"/>
+<text class="ta" x="370" y="80" dominant-baseline="middle">再加 D：把超调压下去</text>
+<rect class="bg" x="40" y="256" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="274" text-anchor="middle" dominant-baseline="middle">P 管「现在差多少」，I 管「一直差着没补上」，D 管「正在冲过头」</text>
+<text class="ts" x="380" y="292" text-anchor="middle" dominant-baseline="middle">整定顺序也按这个来：先 P 调到轻微振荡，再加 I 消误差，最后用 D 收超调</text>
+</svg>
+<figcaption>图 2：三条曲线对应整定的三个阶段。看懂它们的区别，调参就不是碰运气</figcaption>
+</figure>'''
+
+FIG_MENU_TREE = '''<figure class="fig">
+<svg viewBox="0 0 760 300" class="dg" role="img" aria-label="图 2：菜单树与四个按键事件引起的状态转移">
+<text class="th" x="380" y="30" text-anchor="middle">菜单就是一棵树，按键决定往哪走</text>
+<rect class="b1" x="300" y="58" width="160" height="38" rx="8"/>
+<text class="ts" x="380" y="77" text-anchor="middle" dominant-baseline="middle">主界面</text>
+<line class="la" x1="380" y1="96" x2="380" y2="118" marker-end="url(#arr-a)"/>
+<text class="ta" x="392" y="110" dominant-baseline="middle">ENTER</text>
+<rect class="b2" x="180" y="120" width="150" height="38" rx="8"/>
+<text class="ts" x="255" y="139" text-anchor="middle" dominant-baseline="middle">设置</text>
+<rect class="b2" x="430" y="120" width="150" height="38" rx="8"/>
+<text class="ts" x="505" y="139" text-anchor="middle" dominant-baseline="middle">查看数据</text>
+<line class="la" x1="330" y1="139" x2="426" y2="139" marker-end="url(#arr-a)"/>
+<text class="ta" x="378" y="128" text-anchor="middle">UP / DOWN</text>
+<line class="la" x1="255" y1="158" x2="255" y2="180" marker-end="url(#arr-a)"/>
+<rect class="b3" x="150" y="182" width="210" height="38" rx="8"/>
+<text class="ts" x="255" y="201" text-anchor="middle" dominant-baseline="middle">设置 · 采样周期</text>
+<rect class="bg" x="430" y="182" width="290" height="38" rx="8"/>
+<text class="ts" x="575" y="201" text-anchor="middle" dominant-baseline="middle">BACK 一律回父节点，出栈即可</text>
+<line class="la" x1="150" y1="201" x2="110" y2="201" marker-end="url(#arr-a)"/>
+<text class="ts" x="104" y="201" text-anchor="end">BACK</text>
+<rect class="bg" x="40" y="242" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="260" text-anchor="middle" dominant-baseline="middle">每层只存「标题数组 + 父节点」，进入压栈、返回出栈，四个事件走完全部逻辑</text>
+<text class="ts" x="380" y="278" text-anchor="middle" dominant-baseline="middle">这样加一个菜单项只改数据表，不用再写一份按键判断——界面越多越划算</text>
+</svg>
+<figcaption>图 2：把菜单写成数据而不是代码。加菜单项时改的是表，不是 if-else</figcaption>
+</figure>'''
+
+FIG_FRAME_LAYOUT = '''<figure class="fig">
+<svg viewBox="0 0 760 300" class="dg" role="img" aria-label="图 2：一帧上报数据的字节布局">
+<text class="th" x="380" y="30" text-anchor="middle">先把一帧的字节排好，两端才不会扯皮</text>
+<rect class="b1" x="40" y="62" width="90" height="44" rx="7"/>
+<text class="ts" x="85" y="78" text-anchor="middle" dominant-baseline="middle">帧头</text>
+<text class="tm" x="85" y="96" text-anchor="middle" dominant-baseline="middle">2 B</text>
+<rect class="b2" x="134" y="62" width="90" height="44" rx="7"/>
+<text class="ts" x="179" y="78" text-anchor="middle" dominant-baseline="middle">设备 ID</text>
+<text class="tm" x="179" y="96" text-anchor="middle" dominant-baseline="middle">4 B</text>
+<rect class="b2" x="228" y="62" width="90" height="44" rx="7"/>
+<text class="ts" x="273" y="78" text-anchor="middle" dominant-baseline="middle">序号</text>
+<text class="tm" x="273" y="96" text-anchor="middle" dominant-baseline="middle">2 B</text>
+<rect class="b3" x="322" y="62" width="100" height="44" rx="7"/>
+<text class="ts" x="372" y="78" text-anchor="middle" dominant-baseline="middle">时间戳</text>
+<text class="tm" x="372" y="96" text-anchor="middle" dominant-baseline="middle">4 B</text>
+<rect class="b5" x="426" y="62" width="110" height="44" rx="7"/>
+<text class="ts" x="481" y="78" text-anchor="middle" dominant-baseline="middle">温度 ×100</text>
+<text class="tm" x="481" y="96" text-anchor="middle" dominant-baseline="middle">2 B</text>
+<rect class="b5" x="540" y="62" width="110" height="44" rx="7"/>
+<text class="ts" x="595" y="78" text-anchor="middle" dominant-baseline="middle">电压 mV</text>
+<text class="tm" x="595" y="96" text-anchor="middle" dominant-baseline="middle">2 B</text>
+<rect class="b4" x="654" y="62" width="76" height="44" rx="7"/>
+<text class="ts" x="692" y="78" text-anchor="middle" dominant-baseline="middle">CRC</text>
+<text class="tm" x="692" y="96" text-anchor="middle" dominant-baseline="middle">2 B</text>
+<text class="ta" x="380" y="130" text-anchor="middle">一帧共 18 字节</text>
+<rect class="bg" x="40" y="148" width="680" height="110" rx="9"/>
+<text class="tb" x="380" y="170" text-anchor="middle" dominant-baseline="middle">四条约定要先写进文档</text>
+<text class="ts" x="380" y="194" text-anchor="middle" dominant-baseline="middle">字节序：统一用大端或小端，别一个字段一个样</text>
+<text class="ts" x="380" y="216" text-anchor="middle" dominant-baseline="middle">定点而非浮点：温度 ×100 存整数，省带宽也避开浮点差异</text>
+<text class="ts" x="380" y="238" text-anchor="middle" dominant-baseline="middle">序号用来发现丢帧，时间戳用来排序和补数</text>
+<rect class="bg" x="40" y="266" width="680" height="28" rx="9"/>
+<text class="ts" x="380" y="281" text-anchor="middle" dominant-baseline="middle">留两个字节的保留位，下次加字段时就不用改协议版本</text>
+</svg>
+<figcaption>图 2：一帧 18 字节的布局。协议是两端的合同，先定下来再写代码</figcaption>
+</figure>'''
+
+FIG_RAM_LAYOUT = '''<figure class="fig">
+<svg viewBox="0 0 760 320" class="dg" role="img" aria-label="图 2：RAM 的分区与堆栈相向生长">
+<text class="th" x="380" y="30" text-anchor="middle">堆和栈朝对方长，撞上时没有任何提示</text>
+<text class="ts" x="60" y="80" text-anchor="end">低地址</text>
+<rect class="b1" x="80" y="62" width="560" height="36" rx="7"/>
+<text class="ts" x="360" y="80" text-anchor="middle" dominant-baseline="middle">.data　已初始化的全局变量（启动时从 Flash 拷过来）</text>
+<rect class="b2" x="80" y="102" width="560" height="36" rx="7"/>
+<text class="ts" x="360" y="120" text-anchor="middle" dominant-baseline="middle">.bss　未初始化的全局变量（启动时清零）</text>
+<rect class="b3" x="80" y="142" width="560" height="36" rx="7"/>
+<text class="ts" x="360" y="160" text-anchor="middle" dominant-baseline="middle">heap　malloc 从这里往上拿</text>
+<line class="la" x1="660" y1="178" x2="660" y2="146" marker-end="url(#arr-a)"/>
+<text class="ta" x="668" y="162" dominant-baseline="middle">向上长</text>
+<rect class="bg" x="80" y="182" width="560" height="46" rx="7"/>
+<text class="ts" x="360" y="205" text-anchor="middle" dominant-baseline="middle">空闲区　两边都往这里挤，谁也不知道还剩多少</text>
+<rect class="b4" x="80" y="232" width="560" height="36" rx="7"/>
+<text class="ts" x="360" y="250" text-anchor="middle" dominant-baseline="middle">stack　局部变量、函数调用、中断现场</text>
+<line class="la" x1="660" y1="232" x2="660" y2="264" marker-end="url(#arr-a)"/>
+<text class="ta" x="668" y="248" dominant-baseline="middle">向下长</text>
+<text class="ts" x="60" y="250" text-anchor="end">高地址</text>
+<rect class="bg" x="40" y="280" width="680" height="34" rx="9"/>
+<text class="ts" x="380" y="297" text-anchor="middle" dominant-baseline="middle">撞上时不会报错，只会把对方的数据改掉——现象是某个无关变量自己变了值</text>
+</svg>
+<figcaption>图 2：中间那块空闲区是两边共用的。map 文件只告诉你静态占用，动态部分要自己量</figcaption>
+</figure>'''
+
+FIG_WORST_CASE = '''<figure class="fig">
+<svg viewBox="0 0 760 290" class="dg" role="img" aria-label="图 2：最坏响应时间由哪几段累加而成">
+<text class="th" x="380" y="30" text-anchor="middle">最坏响应时间 = 这四段相加，不是只看执行时间</text>
+<rect class="b3" x="60" y="70" width="130" height="44" rx="8"/>
+<text class="ts" x="125" y="86" text-anchor="middle" dominant-baseline="middle">① 关中断期间</text>
+<text class="ts" x="125" y="104" text-anchor="middle" dominant-baseline="middle">临界区最长多久</text>
+<line class="la" x1="190" y1="92" x2="212" y2="92" marker-end="url(#arr-a)"/>
+<rect class="b4" x="216" y="70" width="140" height="44" rx="8"/>
+<text class="ts" x="286" y="86" text-anchor="middle" dominant-baseline="middle">② 更高优先级中断</text>
+<text class="ts" x="286" y="104" text-anchor="middle" dominant-baseline="middle">它们先跑完</text>
+<line class="la" x1="356" y1="92" x2="378" y2="92" marker-end="url(#arr-a)"/>
+<rect class="b1" x="382" y="70" width="140" height="44" rx="8"/>
+<text class="ts" x="452" y="86" text-anchor="middle" dominant-baseline="middle">③ 进出中断的开销</text>
+<text class="ts" x="452" y="104" text-anchor="middle" dominant-baseline="middle">压栈、取向量</text>
+<line class="la" x1="522" y1="92" x2="544" y2="92" marker-end="url(#arr-a)"/>
+<rect class="b2" x="548" y="70" width="150" height="44" rx="8"/>
+<text class="ts" x="623" y="86" text-anchor="middle" dominant-baseline="middle">④ 自己的处理时间</text>
+<text class="ts" x="623" y="104" text-anchor="middle" dominant-baseline="middle">这才是大家会估的</text>
+<text class="ta" x="380" y="142" text-anchor="middle">多数人只估了第 ④ 段，结果现场延迟是估算值的好几倍</text>
+<rect class="bg" x="40" y="160" width="680" height="118" rx="9"/>
+<text class="tb" x="380" y="182" text-anchor="middle" dominant-baseline="middle">所以优化要按段下手</text>
+<text class="ts" x="380" y="206" text-anchor="middle" dominant-baseline="middle">① 缩短临界区：关中断只包住真正不可打断的几行</text>
+<text class="ts" x="380" y="228" text-anchor="middle" dominant-baseline="middle">② 清点高优先级中断：别把不紧急的事放在高优先级</text>
+<text class="ts" x="380" y="250" text-anchor="middle" dominant-baseline="middle">④ 长计算拆成状态机，搬运交给 DMA</text>
+<text class="ts" x="380" y="270" text-anchor="middle" dominant-baseline="middle">测量：进中断翻转 GPIO，用逻辑分析仪统计脉宽最大值，而不是平均值</text>
+</svg>
+<figcaption>图 2：四段相加才是真正的响应时间。前三段看不见，却经常比第四段还长</figcaption>
+</figure>'''
+
 write(
     'tools/ide', '基础', ['Keil', 'VSCode', 'PlatformIO', '工具链', '编译'],
     'Keil MDK 与 VSCode + PlatformIO 的取舍：编译、烧录、调试分别由谁负责，以及新建工程要检查什么。',
@@ -16,7 +289,13 @@ write(
          '| 链接 | `.o` + 启动文件 | `.elf` / `.axf` | 链接脚本决定内存布局 |\n'
          '| 转换 | `.elf` | `.hex` / `.bin` | objcopy / fromelf |\n'
          '| 烧录 | `.hex` / `.bin` | 芯片 Flash | ST-Link / J-Link / 串口 |\n\n'
-         '理解这四段，才能判断「编译过了但烧不进去」是哪一环的问题。'),
+         '理解这四段，才能判断「编译过了但烧不进去」是哪一环的问题。\n\n'
+         + FIG_TOOLCHAIN + '\n\n'
+         '知道产物属于哪一段，报错就好读了：**`undefined reference` 一定是链接步**（编译器认得这个符号的声明，但没人提供定义），而类型不匹配、少分号这类是编译步。把这两类分开，就不会对着编译错误去翻链接脚本。\n\n'
+         '另一个常被忽略的点：**烧进芯片的是 `.bin`，但能用来定位问题的是 `.elf` 和 `.map`**。`.bin` 只有裸数据，没有符号表也没有行号信息。所以每发布一版固件，都要把对应那一版的 `.elf` 和 `.map` 一起归档——半年后现场报一个 HardFault，你需要的正是当时那份。\n\n'
+         '> [!TIP] 先让命令行能编过\n'
+         '> IDE 把四段都藏在一个「Build」按钮后面，出问题时看不出卡在哪。用 Makefile 或 CMake 手动走一遍，每一步的输入输出都摆在眼前，以后无论换哪个 IDE 都知道它在替你做什么。'),
+
         ('## 二、Keil MDK 适合什么',
          '51 用 Keil C51，STM32 用 Keil MDK（ARM 版）。优点是安装即用、设备库齐全、调试外设寄存器方便。\n\n'
          '注意 License 与设备支持包版本；团队协作时要把 `.uvprojx` 与 `RTE` 配置一起纳入版本管理。'),
@@ -86,7 +365,25 @@ write(
          '1. 在 HardFault 处理函数里打印或保存 LR/PC；\n'
          '2. 用映射文件把 PC 对应到源码行；\n'
          '3. 检查栈使用量与局部大数组；\n'
-         '4. 确认中断向量表与链接脚本一致。'),
+         '4. 确认中断向量表与链接脚本一致。\n\n'
+         + FIG_FAULT_STACK + '\n\n'
+         'HardFault 不是黑盒。Cortex-M 进异常时，硬件**自动把八个寄存器压进栈**，出错现场完整地留在那里，关键是知道去哪儿取。\n\n'
+         '用哪个栈指针，看进入异常时 LR 的 bit2：**0 表示用 MSP，1 表示用 PSP**。裸机程序一般是 MSP，跑了 RTOS 的任务上下文则是 PSP——取错了栈指针，读出来的就是一堆乱数。\n\n'
+         '```c\n'
+         'void HardFault_Handler(void) {\n'
+         '    __asm volatile (\n'
+         '        " tst lr, #4        \\n"   // 测 LR 的 bit2\n'
+         '        " ite eq            \\n"\n'
+         '        " mrseq r0, msp     \\n"   // bit2=0 用 MSP\n'
+         '        " mrsne r0, psp     \\n"   // bit2=1 用 PSP\n'
+         '        " b hardfault_dump  \\n"   // r0 就是栈帧地址\n'
+         '    );\n'
+         '}\n'
+         '```\n\n'
+         '拿到栈帧后，**第 7 个字（PC）就是出错指令的地址**，去 `.map` 里查就知道死在哪个函数。再读一下 `SCB->CFSR`，能进一步知道是取指失败、访存越界还是未对齐访问。\n\n'
+         '> [!TIP] 把现场存进 Flash\n'
+         '> 现场设备上没有调试器，所以在 `HardFault_Handler` 里把 PC、LR、CFSR 写进一块参数区，下次启动时打印出来。这一招能把「偶发死机、无法复现」变成「有地址可查」，是最划算的几十行代码之一。'),
+
         ('## 四、让问题可复现',
          '- 固定输入序列与时间基准；\n'
          '- 用环形日志记录关键事件，不要只靠 `printf`；\n'
@@ -138,9 +435,25 @@ write(
          '典型做法：用 CMake 管理源文件列表与编译定义，IDE 工程文件作为生成物，不手工维护两份。'),
         ('## 三、Git 忽略什么',
          '```gitignore\nbuild/\n*.axf\n*.hex\n*.bin\n*.map\nDebug/\n.vscode/\n```\n\n'
-         '需要提交的是：源码、头文件、启动文件、链接脚本、`platformio.ini` / `CMakeLists.txt`、CubeMX 配置 `.ioc`。'),
+         '需要提交的是：源码、头文件、启动文件、链接脚本、`platformio.ini` / `CMakeLists.txt`、CubeMX 配置 `.ioc`。\n\n'
+         + FIG_GIT_SCOPE + '\n\n'
+         '判断标准只有一条：**这个文件丢了，能不能用仓库里剩下的东西原样造回来？**能，就忽略；不能，就提交。\n\n'
+         '按这条线一验就清楚：`.o` 和 `.elf` 能重新编出来，忽略；链接脚本决定内存布局、丢了编出来的固件就不一样，必须提交；CubeMX 的 `.ioc` 是生成代码的源头，也必须提交。\n\n'
+         '有一类特别容易漏：**第三方库**。如果只在文档里写「用了 FreeRTOS v10.4」，而不把源码或精确版本锁进仓库，两年后再编译大概率编不出同样的固件。要么直接提交源码，要么用 submodule / 包管理锁住版本号。\n\n'
+         '> [!IMPORTANT] 发布版的 .bin 和 .map 要单独归档\n'
+         '> 它们不进仓库（会把仓库撑大、且每次编译都变），但必须留得住。现场拿到的只有一个版本号，你得能凭它找回当时的 `.map` 去查地址。常见做法是按版本号存到制品库或共享盘，和 Git tag 一一对应。'),
         ('## 四、版本与可追溯',
          '- 编译时把 Git commit hash 写进固件常量，启动时可通过串口读出；\n'
+         '\n'
+         '具体做法是让构建脚本把 hash 当宏传进去，源码里不写死：\n\n'
+         '```makefile\n'
+         'GIT_HASH := $(shell git rev-parse --short HEAD)\n'
+         'DIRTY    := $(shell git diff --quiet || echo -dirty)\n'
+         'CFLAGS   += -DFW_VERSION=\\"$(GIT_HASH)$(DIRTY)\\"\n'
+         '```\n\n'
+         '那个 `-dirty` 后缀很关键：它标记「编译时工作区还有没提交的改动」。现场拿到一个带 dirty 的固件，就知道这一版**无法从仓库复现**，省得照着 hash 去 checkout 然后发现对不上。\n\n'
+         '> [!IMPORTANT] 版本号要能被程序自己读出来\n'
+         '> 写在文档里、贴在外壳上的版本号都会和实物脱节。真正可靠的是固件启动时打印，或者提供一条查询命令。现场支持的第一句话永远是「你那台是什么版本」，这一句能不能快速回答，决定了后面排查的效率。\n\n'
          '- 发布标签用 `v1.2.0` 这类语义化版本；\n'
          '- 现场固件与提交一一对应，才能定位“这批设备跑的是哪版代码”。\n\n'
          '> [!NOTE] 不要只靠日期命名固件\n> 同一天可能编译多次；commit hash 才是唯一标识。'),
@@ -183,7 +496,14 @@ write(
     [
         ('## 一、内存分区',
          '典型布局：Bootloader 占 Flash 起始 16～32 KB，App 从偏移地址开始；再加一个备份区或下载区。\n\n'
-         '链接脚本里的 `FLASH.origin` 与向量表偏移必须一致，否则中断会跳到旧地址。'),
+         '链接脚本里的 `FLASH.origin` 与向量表偏移必须一致，否则中断会跳到旧地址。\n\n'
+         + FIG_FLASH_LAYOUT + '\n\n'
+         '三块分区各有各的要求：**Bootloader 要小而稳**（它一旦坏了就只能拆板子重烧，所以逻辑越简单越好，能不升级就不升级）；**App 要能被整体覆盖**；**参数区要独立成页**，因为 Flash 擦除是按页进行的，和 App 混在一页里就没法单独改。\n\n'
+         '跳转那四步里，最容易漏的是 `SCB->VTOR`。漏了它程序照样能跳过去、main 也能跑，但**一旦发生中断就会跳回 Bootloader 的向量表**——现象是「跑一会儿就莫名其妙复位」，而且串口打印还停在 App 里，极具迷惑性。\n\n'
+         '> [!CAUTION] 跳转前先验一下 App 是不是有效\n'
+         '> App 向量表第 0 项是初始栈顶，它必须落在 RAM 地址范围内。'
+         '> 开机先查这一项，不合理就说明 App 区是空的或者升级没写完，直接留在 Bootloader 里等重新升级。'
+         '> 几行代码就能挡住大部分「升级断电变砖」。'),
         ('## 二、跳转的四步',
          '```c\n__disable_irq();\nSCB->VTOR = APP_ADDR;              // 重定位向量表\n__set_MSP(*(uint32_t*)APP_ADDR);   // 设置主栈指针\n((void(*)(void))(*(uint32_t*)(APP_ADDR + 4)))();\n```\n\n'
          '次序不能乱：先关中断避免跳转途中被打断；最后才跳。跳转前把用到的外设反初始化，避免状态残留。'),
@@ -236,7 +556,17 @@ write(
     [
         ('## 一、需求与边界',
          '每 10 秒采一次温湿度，每分钟上报一次；串口输出到 PC，按键短按立即上报，长按进入校准模式。\n\n'
-         '明确边界：传感器断线时不上报假数据；电源低于阈值时降低采样频率。'),
+         '明确边界：传感器断线时不上报假数据；电源低于阈值时降低采样频率。\n\n'
+         + FIG_FRAME_LAYOUT + '\n\n'
+         '协议是两端的合同，**先把一帧的字节排好，再动手写代码**。等两边都写了一半再来对齐字段，返工量会大得多。有四条约定最好一开始就写进文档：\n\n'
+         '1. **字节序统一。** 大端小端都行，但全协议必须一致。混用是跨平台联调时最常见的坑，现象是数值大小完全不对（0x0102 读成 0x0201）。\n'
+         '2. **用定点不用浮点。** 温度存 `int16_t` 的「×100 整数」，既省带宽，又避开不同平台浮点表示的差异。\n'
+         '3. **带序号。** 收端靠它发现丢帧，比事后对数据总量可靠得多。\n'
+         '4. **留保留字节。** 预留两个字节，下次加字段时不用动协议版本，老设备也能继续跑。\n\n'
+         '> [!TIP] 断线要上报「无效」，不要上报 0\n'
+         '> 传感器断线时 ADC 往往读到 0 或满量程，直接上报会让服务端以为「温度确实是 0 度」。'
+         '> 应该用一个约定的无效值（比如 0x8000）或单独一个状态字节标记，'
+         '> 让收端能区分「测到 0」和「没测到」。'),
         ('## 二、模块划分',
          '| 模块 | 职责 | 依赖 |\n| --- | --- | --- |\n'
          '| sensor | I2C 读取原始值、校验 CRC | I2C 驱动 |\n'
@@ -291,7 +621,25 @@ write(
     [
         ('## 一、菜单数据结构',
          '```c\ntypedef struct {\n    const char **items;\n    uint8_t count;\n    uint8_t cursor;\n    int parent;\n} Menu;\n```\n\n'
-         '每层菜单只存标题数组与父节点索引。进入子菜单时压栈，返回时出栈；不要在每个界面里写一份按键判断。'),
+         '每层菜单只存标题数组与父节点索引。进入子菜单时压栈，返回时出栈；不要在每个界面里写一份按键判断。\n\n'
+         + FIG_MENU_TREE + '\n\n'
+         '这样做的好处在加功能时才体现出来：**加一个菜单项只改数据表，不用再写一份按键判断。**界面越多，省下的重复代码越多。\n\n'
+         '核心数据结构其实很小：\n\n'
+         '```c\n'
+         'typedef struct {\n'
+         '    const char *title;\n'
+         '    uint8_t     child_first;   // 子项在表里的起始下标\n'
+         '    uint8_t     child_count;\n'
+         '    void      (*action)(void); // 叶子节点才有\n'
+         '} menu_item_t;\n'
+         '\n'
+         'uint8_t path[8];      // 当前路径，进入压栈、BACK 出栈\n'
+         'uint8_t depth;\n'
+         '```\n\n'
+         '四个事件走完全部逻辑：`UP/DOWN` 改当前层的选中下标，`ENTER` 压栈进子菜单（或者在叶子上执行 action），`BACK` 出栈。整个菜单引擎不到一百行，而且**和具体有哪些菜单完全解耦**。\n\n'
+         '> [!TIP] 菜单表放 const，省 RAM\n'
+         '> 菜单结构在运行时不会变，加 `const` 之后整张表留在 Flash 里，只有 `path` 和 `depth` 占 RAM。'
+         '> 小 MCU 上这个差别很实在——几十个菜单项的表轻松上千字节。'),
         ('## 二、输入事件化',
          '按键模块输出三类事件：`KEY_UP`、`KEY_DOWN`、`KEY_ENTER`、`KEY_BACK`，并额外输出短按/长按标记。\n\n'
          '长按加速滚动、短按确认，这些规则放在输入模块，菜单逻辑只消费事件。'),
@@ -300,7 +648,17 @@ write(
          '| 光标移动 | 只重绘两行 |\n'
          '| 数值变化 | 重绘数值区域 |\n'
          '| 进入/退出菜单 | 全屏重绘 |\n\n'
-         '全屏重绘在 128×64 单色屏上代价不小，尤其走软件 I2C 时。用脏标记记录需要刷新的区域。'),
+         '全屏重绘在 128×64 单色屏上代价不小，尤其走软件 I2C 时。用脏标记记录需要刷新的区域。\n\n'
+         '代价有多大，算一下就知道：\n\n'
+         '```text\n'
+         '128×64 单色 = 1024 字节显存\n'
+         '软件 I2C 按 100 kHz 算，每字节 9 个时钟（8 位 + ACK）\n'
+         '1024 × 9 / 100k ≈ 92 ms —— 一秒钟连 11 帧都刷不到\n'
+         '```\n\n'
+         '所以**全屏重绘只能用在切换界面时**，日常的光标移动、数值更新必须只重绘那一小块。只刷两行 16×128 的区域就是 256 字节，约 23 ms，手感立刻不一样。\n\n'
+         '把 I2C 提到 400 kHz 还能再快四倍，但软件模拟很难稳定跑到那个速度——**这也是显示刷新值得用硬件 I2C 甚至 SPI 的原因**，OLED 走 SPI 时刷全屏只要几毫秒。\n\n'
+         '> [!TIP] 脏标记按区域而不是按像素\n'
+         '> 维护一个「哪几行需要重画」的位图就够了，不用精细到像素。粒度太细时，计算该刷哪些像素的开销反而超过了多刷几行的开销。'),
         ('## 四、可测试性',
          '把菜单逻辑与显示驱动分离：菜单状态可以在 PC 上用假屏幕跑单测，显示驱动只负责把「要显示的文本」画出来。\n\n'
          '> [!TIP] 先做纯文本模拟\n> 在串口上打印菜单状态树，确认层级与返回逻辑正确，再接OLED。'),
@@ -349,13 +707,31 @@ write(
          '低速时抖动明显，可用中值滤波；高速时计数溢出要及时清零。测速周期与 PID 周期保持一致。'),
         ('## 三、PID 实现要点',
          '```c\nerr = target - measured;\nintegral += err;\nif (integral > I_MAX) integral = I_MAX;   // 抗积分饱和\nderiv = (err - last_err) / DT;\nout = KP*err + KI*integral + KD*deriv;\nif (out > OUT_MAX) out = OUT_MAX;\nif (out < -OUT_MAX) out = -OUT_MAX;\n```\n\n'
-         '三个细节：积分限幅、输出限幅、固定采样周期。缺任何一个，实车上都会表现为抖动或超调。'),
+         '三个细节：积分限幅、输出限幅、固定采样周期。缺任何一个，实车上都会表现为抖动或超调。\n\n'
+         + FIG_PID_STEP + '\n\n'
+         '三项各治一个毛病，看阶跃响应最直观：\n\n'
+         '- **P 管「现在差多少」。** 只用 P 一定留一截**稳态误差**：误差变小，输出也跟着变小，最后停在一个「推不动但也降不下去」的平衡点。\n'
+         '- **I 管「一直差着没补上」。** 它把误差累加起来，只要还有误差就持续加大输出，直到误差归零。代价是累积有惯性，容易**超调**。\n'
+         '- **D 管「正在冲过头」。** 它看误差变化的快慢，在接近目标时提前减力，把超调压下去。\n\n'
+         '**积分限幅**为什么必须有：执行器饱和时（比如 PWM 已经 100%）误差消不掉，积分项会一直累加到一个巨大的值；等到目标终于达到，这个巨大的积分还要反向消耗很久，表现为严重的过冲和长时间回不来。这叫积分饱和（windup），做法是积分项一旦超过限值就不再累加。\n\n'
+         '**固定采样周期**同样是硬要求：积分和微分里都隐含了时间。'
+         '如果 PID 跑在主循环里、周期忽快忽慢，等于参数在不停地变——调好的参数换个工况就不对了。'
+         '正确做法是放在定时器中断里，周期严格固定。'),
         ('## 四、整定顺序',
          '1. 只用 P：从小往大调，直到有轻微振荡；\n'
          '2. 加 I：消除稳态误差，注意积分饱和；\n'
          '3. 加 D：抑制超调，噪声大时先滤波；\n'
          '4. 用阶跃响应验证：超调、调节时间、稳态误差。\n\n'
-         '> [!TIP] 记录数据再调参\n> 把目标与实际转速通过串口发到 PC 画图，比凭肉眼“看车走直不直”高效得多。'),
+         '> [!TIP] 记录数据再调参\n> 把目标与实际转速通过串口发到 PC 画图，比凭肉眼“看车走直不直”高效得多。\n\n'
+         '整定前先确认两件事，否则调什么都是白费：**采样周期固定**（放在定时器中断里，不要放主循环），**执行器没饱和**（PWM 没有长时间顶在 0% 或 100%）。很多「怎么调都抖」其实是这两条没满足。\n\n'
+         '有了曲线，看形状就知道该动哪个参数：\n\n'
+         '| 曲线形状 | 该动哪个 |\n| --- | --- |\n'
+         '| 升得慢、最后差一截 | P 太小，或者缺 I |\n'
+         '| 冲过头又荡回来好几次 | P 太大，或者 I 太强 |\n'
+         '| 高频小幅抖动停不下来 | P 太大，或者 D 把噪声放大了 |\n'
+         '| 响应正常但恢复很慢 | I 太小 |\n\n'
+         '> [!WARNING] 一组参数只对一种工况有效\n'
+         '> 空载调好的参数，带上负载往往就超调。换负载、换电压、甚至换一批电机都可能要重调。所以记录参数时一定要连工况一起记——「Kp=2.0」没有意义，「空载 12 V 时 Kp=2.0」才有。'),
     ],
     fig(
         [(25, 68, 130, 46, '目标速度', '给定值', 'b1'),
@@ -403,7 +779,28 @@ write(
         ('## 二、栈的两个风险',
          '- **深度**：中断嵌套与递归调用会叠加栈帧。FreeRTOS 每个任务还有自己的栈。\n'
          '- **大对象**：局部大数组、大结构体直接放栈上，几十 KB 就能打爆默认栈。\n\n'
-         '排查方法：启动时把栈区填充固定值，运行一段时间后检查还有多少未被改写的区域，估算栈高水位。'),
+         '第二条尤其隐蔽，因为它和调用路径有关：\n\n'
+         '```c\n'
+         'void parse_frame(void) {\n'
+         '    uint8_t tmp[2048];        // 一进来就吃掉 2 KB 栈\n'
+         '    ...\n'
+         '}\n'
+         '```\n\n'
+         '平时不走这条分支一切正常，某天走到了就崩。改法是把大缓冲改成 `static`（占用挪到 .bss，编译期就能在 map 文件里看见），或者由调用者传进来、多处复用同一块。\n\n'
+         '排查方法：启动时把栈区填充固定值，运行一段时间后检查还有多少未被改写的区域，估算栈高水位。\n\n'
+         + FIG_RAM_LAYOUT + '\n\n'
+         '图中间那块空闲区是**堆和栈共用**的：堆从下往上长，栈从上往下长，谁也不知道对方还剩多少。撞上的时候**不会报错**，只会把对方的数据改掉。\n\n'
+         '所以现象总是很离奇：某个和当前代码毫无关系的全局变量自己变了值；或者函数返回后跑飞（返回地址被堆里的数据覆盖）。一旦出现「只有走到某条很深的调用路径时才出问题」，就该怀疑这里。\n\n'
+         '`.map` 文件只能告诉你 `.data` 和 `.bss` 的静态占用，**堆栈的动态部分必须自己量**。填充法最实用：\n\n'
+         '```c\n'
+         '// 启动时把栈区填成 0xAA，跑一段时间后数还剩多少个 0xAA\n'
+         'extern uint32_t _sstack, _estack;\n'
+         'for (uint32_t *p = &_sstack; p < &_estack - 64; p++) *p = 0xAAAAAAAA;\n'
+         '```\n\n'
+         '跑过最复杂的那条路径（通常是中断嵌套 + 最深的函数调用）之后再看，就知道实际用掉了多少、还剩多少余量。**余量低于 25% 就该加栈或者减少局部大对象了。**\n\n'
+         '> [!TIP] 小 MCU 上尽量别用 malloc\n'
+         '> 不是因为慢，而是因为**碎片化无法回收**：反复分配释放不同大小的块之后，总空闲字节数够、却找不出一块连续的，分配就失败了。'
+         '> 用静态数组或固定大小的内存池，占用一眼可见，也不会在运行几天后突然分配失败。'),
         ('## 三、堆与碎片',
          '`malloc/free` 反复分配不同大小块会产生碎片：总空闲空间够，但连续空间不够。\n\n'
          '对策：\n\n'
@@ -454,7 +851,18 @@ write(
         ('## 一、最坏响应时间',
          '一个任务的响应时间 = 等待高优先级任务 + 自身执行 + 中断打扰。要测最坏值，而不是看平均。\n\n'
          '测量方法：在任务开始翻转一个 GPIO，结束时翻转回来，用逻辑分析仪统计脉宽的最大值。\n\n'
-         '优化方向：缩短高优先级任务、把长计算拆成状态机、把搬运工作交给 DMA。'),
+         '优化方向：缩短高优先级任务、把长计算拆成状态机、把搬运工作交给 DMA。\n\n'
+         + FIG_WORST_CASE + '\n\n'
+         '最坏响应时间不等于「这段代码跑多久」。它是四段相加，而**多数人只估了第四段**：\n\n'
+         '| 段 | 典型量级 | 怎么减小 |\n| --- | --- | --- |\n'
+         '| ① 关中断期间 | 几微秒到几百微秒 | 临界区只包住真正不可打断的几行 |\n'
+         '| ② 更高优先级中断 | 取决于有几个、各多长 | 清点优先级，别把不急的事放高优先级 |\n'
+         '| ③ 进出中断开销 | 十几个时钟周期 | 基本动不了，知道有这一项即可 |\n'
+         '| ④ 自己的处理时间 | 大家都会估的那段 | 拆状态机、搬运交 DMA |\n\n'
+         '前三段看不见，却经常加起来比第四段还长。这就是为什么「代码明明只要 50 µs，实测延迟却有 300 µs」。\n\n'
+         '> [!IMPORTANT] 要统计最大值，不是平均值\n'
+         '> 在中断入口翻转一个空闲 GPIO、出口翻转回来，用逻辑分析仪跑够长时间，看**脉宽的最大值**。平均值在这里没有意义——实时性出问题的永远是那个最坏的尾巴，'
+         '> 而它可能几万次里才出现一次。'),
         ('## 二、中断延迟的来源',
          '- 关中断的临界区过长；\n'
          '- 高优先级中断本身的耗时；\n'

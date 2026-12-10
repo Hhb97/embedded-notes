@@ -55,7 +55,60 @@ RAM 占用 = `data + bss + stack + heap`。只看编译输出的“RAM 占用”
 - **深度**：中断嵌套与递归调用会叠加栈帧。FreeRTOS 每个任务还有自己的栈。
 - **大对象**：局部大数组、大结构体直接放栈上，几十 KB 就能打爆默认栈。
 
+第二条尤其隐蔽，因为它和调用路径有关：
+
+```c
+void parse_frame(void) {
+    uint8_t tmp[2048];        // 一进来就吃掉 2 KB 栈
+    ...
+}
+```
+
+平时不走这条分支一切正常，某天走到了就崩。改法是把大缓冲改成 `static`（占用挪到 .bss，编译期就能在 map 文件里看见），或者由调用者传进来、多处复用同一块。
+
 排查方法：启动时把栈区填充固定值，运行一段时间后检查还有多少未被改写的区域，估算栈高水位。
+
+<figure class="fig">
+<svg viewBox="0 0 760 320" class="dg" role="img" aria-label="图 2：RAM 的分区与堆栈相向生长">
+<text class="th" x="380" y="30" text-anchor="middle">堆和栈朝对方长，撞上时没有任何提示</text>
+<text class="ts" x="60" y="80" text-anchor="end">低地址</text>
+<rect class="b1" x="80" y="62" width="560" height="36" rx="7"/>
+<text class="ts" x="360" y="80" text-anchor="middle" dominant-baseline="middle">.data　已初始化的全局变量（启动时从 Flash 拷过来）</text>
+<rect class="b2" x="80" y="102" width="560" height="36" rx="7"/>
+<text class="ts" x="360" y="120" text-anchor="middle" dominant-baseline="middle">.bss　未初始化的全局变量（启动时清零）</text>
+<rect class="b3" x="80" y="142" width="560" height="36" rx="7"/>
+<text class="ts" x="360" y="160" text-anchor="middle" dominant-baseline="middle">heap　malloc 从这里往上拿</text>
+<line class="la" x1="660" y1="178" x2="660" y2="146" marker-end="url(#arr-a)"/>
+<text class="ta" x="668" y="162" dominant-baseline="middle">向上长</text>
+<rect class="bg" x="80" y="182" width="560" height="46" rx="7"/>
+<text class="ts" x="360" y="205" text-anchor="middle" dominant-baseline="middle">空闲区　两边都往这里挤，谁也不知道还剩多少</text>
+<rect class="b4" x="80" y="232" width="560" height="36" rx="7"/>
+<text class="ts" x="360" y="250" text-anchor="middle" dominant-baseline="middle">stack　局部变量、函数调用、中断现场</text>
+<line class="la" x1="660" y1="232" x2="660" y2="264" marker-end="url(#arr-a)"/>
+<text class="ta" x="668" y="248" dominant-baseline="middle">向下长</text>
+<text class="ts" x="60" y="250" text-anchor="end">高地址</text>
+<rect class="bg" x="40" y="280" width="680" height="34" rx="9"/>
+<text class="ts" x="380" y="297" text-anchor="middle" dominant-baseline="middle">撞上时不会报错，只会把对方的数据改掉——现象是某个无关变量自己变了值</text>
+</svg>
+<figcaption>图 2：中间那块空闲区是两边共用的。map 文件只告诉你静态占用，动态部分要自己量</figcaption>
+</figure>
+
+图中间那块空闲区是**堆和栈共用**的：堆从下往上长，栈从上往下长，谁也不知道对方还剩多少。撞上的时候**不会报错**，只会把对方的数据改掉。
+
+所以现象总是很离奇：某个和当前代码毫无关系的全局变量自己变了值；或者函数返回后跑飞（返回地址被堆里的数据覆盖）。一旦出现「只有走到某条很深的调用路径时才出问题」，就该怀疑这里。
+
+`.map` 文件只能告诉你 `.data` 和 `.bss` 的静态占用，**堆栈的动态部分必须自己量**。填充法最实用：
+
+```c
+// 启动时把栈区填成 0xAA，跑一段时间后数还剩多少个 0xAA
+extern uint32_t _sstack, _estack;
+for (uint32_t *p = &_sstack; p < &_estack - 64; p++) *p = 0xAAAAAAAA;
+```
+
+跑过最复杂的那条路径（通常是中断嵌套 + 最深的函数调用）之后再看，就知道实际用掉了多少、还剩多少余量。**余量低于 25% 就该加栈或者减少局部大对象了。**
+
+> [!TIP] 小 MCU 上尽量别用 malloc
+> 不是因为慢，而是因为**碎片化无法回收**：反复分配释放不同大小的块之后，总空闲字节数够、却找不出一块连续的，分配就失败了。> 用静态数组或固定大小的内存池，占用一眼可见，也不会在运行几天后突然分配失败。
 
 ## 三、堆与碎片
 

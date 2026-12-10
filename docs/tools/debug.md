@@ -72,6 +72,61 @@ HardFault 常见原因是栈溢出、数组越界、访问未初始化外设、�
 3. 检查栈使用量与局部大数组；
 4. 确认中断向量表与链接脚本一致。
 
+<figure class="fig">
+<svg viewBox="0 0 760 330" class="dg" role="img" aria-label="图 2：Cortex-M 进异常时自动压栈的八个寄存器">
+<text class="th" x="380" y="30" text-anchor="middle">出错现场就在栈里，PC 告诉你死在哪一行</text>
+<text class="ts" x="150" y="58" text-anchor="middle">栈顶（SP 指向这里）</text>
+<rect class="b1" x="60" y="70" width="180" height="26" rx="5"/>
+<text class="tm" x="150" y="83" text-anchor="middle" dominant-baseline="middle">R0</text>
+<rect class="b1" x="60" y="100" width="180" height="26" rx="5"/>
+<text class="tm" x="150" y="113" text-anchor="middle" dominant-baseline="middle">R1</text>
+<rect class="b1" x="60" y="130" width="180" height="26" rx="5"/>
+<text class="tm" x="150" y="143" text-anchor="middle" dominant-baseline="middle">R2</text>
+<rect class="b1" x="60" y="160" width="180" height="26" rx="5"/>
+<text class="tm" x="150" y="173" text-anchor="middle" dominant-baseline="middle">R3</text>
+<rect class="b1" x="60" y="190" width="180" height="26" rx="5"/>
+<text class="tm" x="150" y="203" text-anchor="middle" dominant-baseline="middle">R12</text>
+<rect class="b3" x="60" y="220" width="180" height="26" rx="5"/>
+<text class="tm" x="150" y="233" text-anchor="middle" dominant-baseline="middle">LR</text>
+<rect class="b4" x="60" y="250" width="180" height="26" rx="5"/>
+<text class="tm" x="150" y="263" text-anchor="middle" dominant-baseline="middle">PC</text>
+<rect class="b1" x="60" y="280" width="180" height="26" rx="5"/>
+<text class="tm" x="150" y="293" text-anchor="middle" dominant-baseline="middle">xPSR</text>
+<line class="la" x1="244" y1="233" x2="300" y2="233" marker-end="url(#arr-a)"/>
+<text class="ta" x="306" y="233" dominant-baseline="middle">调用者的返回地址——谁调用了出错的函数</text>
+<line class="la" x1="244" y1="263" x2="300" y2="263" marker-end="url(#arr-a)"/>
+<text class="ta" x="306" y="263" dominant-baseline="middle">出错指令的地址——拿它去 .map 里查行号</text>
+<rect class="bg" x="300" y="70" width="420" height="140" rx="9"/>
+<text class="tb" x="510" y="92" text-anchor="middle" dominant-baseline="middle">怎么把这八个字拿出来</text>
+<text class="ts" x="510" y="118" text-anchor="middle" dominant-baseline="middle">看 LR 的 bit2：0 用 MSP，1 用 PSP</text>
+<text class="ts" x="510" y="142" text-anchor="middle" dominant-baseline="middle">按这个栈指针取出整个帧，重点读 PC</text>
+<text class="ts" x="510" y="166" text-anchor="middle" dominant-baseline="middle">再查 CFSR 知道是取指、访存还是除零</text>
+<text class="ts" x="510" y="190" text-anchor="middle" dominant-baseline="middle">把 PC 和 CFSR 存进 Flash，现场也能查</text>
+</svg>
+<figcaption>图 2：HardFault 不是黑盒。硬件已经把现场压进栈了，关键是知道去哪儿取</figcaption>
+</figure>
+
+HardFault 不是黑盒。Cortex-M 进异常时，硬件**自动把八个寄存器压进栈**，出错现场完整地留在那里，关键是知道去哪儿取。
+
+用哪个栈指针，看进入异常时 LR 的 bit2：**0 表示用 MSP，1 表示用 PSP**。裸机程序一般是 MSP，跑了 RTOS 的任务上下文则是 PSP——取错了栈指针，读出来的就是一堆乱数。
+
+```c
+void HardFault_Handler(void) {
+    __asm volatile (
+        " tst lr, #4        \n"   // 测 LR 的 bit2
+        " ite eq            \n"
+        " mrseq r0, msp     \n"   // bit2=0 用 MSP
+        " mrsne r0, psp     \n"   // bit2=1 用 PSP
+        " b hardfault_dump  \n"   // r0 就是栈帧地址
+    );
+}
+```
+
+拿到栈帧后，**第 7 个字（PC）就是出错指令的地址**，去 `.map` 里查就知道死在哪个函数。再读一下 `SCB->CFSR`，能进一步知道是取指失败、访存越界还是未对齐访问。
+
+> [!TIP] 把现场存进 Flash
+> 现场设备上没有调试器，所以在 `HardFault_Handler` 里把 PC、LR、CFSR 写进一块参数区，下次启动时打印出来。这一招能把「偶发死机、无法复现」变成「有地址可查」，是最划算的几十行代码之一。
+
 ## 四、让问题可复现
 
 - 固定输入序列与时间基准；

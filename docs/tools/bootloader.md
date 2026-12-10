@@ -18,6 +18,43 @@ summary: Bootloader 与固件升级：向量表重定位、跳转条件、升级
 链接脚本里的 `FLASH.origin` 与向量表偏移必须一致，否则中断会跳到旧地址。
 
 <figure class="fig">
+<svg viewBox="0 0 760 310" class="dg" role="img" aria-label="图 2：Bootloader 与 App 的 Flash 分区和跳转时的向量表重定位">
+<text class="th" x="380" y="30" text-anchor="middle">两段程序共用一块 Flash，各有各的向量表</text>
+<text class="ts" x="46" y="80" dominant-baseline="middle">0x08000000</text>
+<rect class="b1" x="150" y="62" width="200" height="54" rx="9"/>
+<text class="tb" x="250" y="80" text-anchor="middle" dominant-baseline="middle">Bootloader</text>
+<text class="ts" x="250" y="100" text-anchor="middle" dominant-baseline="middle">上电先跑这里，不轻易升级</text>
+<text class="ts" x="46" y="146" dominant-baseline="middle">0x08008000</text>
+<rect class="b2" x="150" y="128" width="200" height="54" rx="9"/>
+<text class="tb" x="250" y="146" text-anchor="middle" dominant-baseline="middle">App</text>
+<text class="ts" x="250" y="166" text-anchor="middle" dominant-baseline="middle">业务代码，可被覆盖升级</text>
+<text class="ts" x="46" y="212" dominant-baseline="middle">0x0803F800</text>
+<rect class="b3" x="150" y="194" width="200" height="54" rx="9"/>
+<text class="tb" x="250" y="212" text-anchor="middle" dominant-baseline="middle">参数区</text>
+<text class="ts" x="250" y="232" text-anchor="middle" dominant-baseline="middle">升级标志、版本号、配置</text>
+<line class="la" x1="350" y1="89" x2="400" y2="140" marker-end="url(#arr-a)"/>
+<rect class="bg" x="400" y="62" width="320" height="186" rx="9"/>
+<text class="tb" x="560" y="86" text-anchor="middle" dominant-baseline="middle">跳转时必须做的四件事</text>
+<text class="ts" x="560" y="114" text-anchor="middle" dominant-baseline="middle">① 关中断，停掉已开的外设</text>
+<text class="ts" x="560" y="140" text-anchor="middle" dominant-baseline="middle">② SCB-&gt;VTOR 指向 App 起始地址</text>
+<text class="ts" x="560" y="166" text-anchor="middle" dominant-baseline="middle">③ 用 App 向量表第 0 项设 MSP</text>
+<text class="ts" x="560" y="192" text-anchor="middle" dominant-baseline="middle">④ 取第 1 项作为入口地址跳过去</text>
+<text class="ta" x="560" y="222" text-anchor="middle" dominant-baseline="middle">漏掉 ② 的后果：中断跳回 Bootloader</text>
+<rect class="bg" x="40" y="262" width="680" height="42" rx="9"/>
+<text class="ts" x="380" y="280" text-anchor="middle" dominant-baseline="middle">App 的链接脚本起始地址必须和这里的分区一致，否则跳过去就跑飞</text>
+<text class="ts" x="380" y="298" text-anchor="middle" dominant-baseline="middle">跳转前先校验 App 的栈顶值是否落在 RAM 范围内，这一步能挡住大部分变砖</text>
+</svg>
+<figcaption>图 2：分区表和链接脚本必须对得上。向量表重定位是最容易漏的一步</figcaption>
+</figure>
+
+三块分区各有各的要求：**Bootloader 要小而稳**（它一旦坏了就只能拆板子重烧，所以逻辑越简单越好，能不升级就不升级）；**App 要能被整体覆盖**；**参数区要独立成页**，因为 Flash 擦除是按页进行的，和 App 混在一页里就没法单独改。
+
+跳转那四步里，最容易漏的是 `SCB->VTOR`。漏了它程序照样能跳过去、main 也能跑，但**一旦发生中断就会跳回 Bootloader 的向量表**——现象是「跑一会儿就莫名其妙复位」，而且串口打印还停在 App 里，极具迷惑性。
+
+> [!CAUTION] 跳转前先验一下 App 是不是有效
+> App 向量表第 0 项是初始栈顶，它必须落在 RAM 地址范围内。> 开机先查这一项，不合理就说明 App 区是空的或者升级没写完，直接留在 Bootloader 里等重新升级。> 几行代码就能挡住大部分「升级断电变砖」。
+
+<figure class="fig">
 <svg viewBox="0 0 760 210" class="dg" role="img" aria-label="图 1：Bootloader 的启动链路，任一步失败都应留在可恢复状态">
 <text class="ts" x="380" y="24" text-anchor="middle">升级可靠性的核心是“失败也不变砖”</text>
 <rect class="b1" x="25" y="68" width="140" height="46" rx="9"/>
