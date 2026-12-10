@@ -60,13 +60,90 @@ P1 &= ~0x04;      // 清位第 2 位
 > [!TIP] 用宏给位起名字
 > `#define LED_PIN (1<<0)` 比裸写 `0x01` 可读得多，改引脚时只改一处。
 
+<figure class="fig">
+<svg viewBox="0 0 760 330" class="dg" role="img" aria-label="图 2：四种位操作分别只影响目标位，其余位保持不变">
+<text class="th" x="380" y="30" text-anchor="middle">四个位操作，各自只动一位</text>
+<text class="ts" x="110" y="98" dominant-baseline="middle">x = 0xA5</text>
+<text class="ts" x="198" y="58" text-anchor="middle">b7</text>
+<rect class="b1" x="170" y="70" width="56" height="34" rx="6"/>
+<text class="tm" x="198" y="88" text-anchor="middle" dominant-baseline="middle">1</text>
+<text class="ts" x="260" y="58" text-anchor="middle">b6</text>
+<rect class="b1" x="232" y="70" width="56" height="34" rx="6"/>
+<text class="tm" x="260" y="88" text-anchor="middle" dominant-baseline="middle">0</text>
+<text class="ts" x="322" y="58" text-anchor="middle">b5</text>
+<rect class="b1" x="294" y="70" width="56" height="34" rx="6"/>
+<text class="tm" x="322" y="88" text-anchor="middle" dominant-baseline="middle">1</text>
+<text class="ts" x="384" y="58" text-anchor="middle">b4</text>
+<rect class="b1" x="356" y="70" width="56" height="34" rx="6"/>
+<text class="tm" x="384" y="88" text-anchor="middle" dominant-baseline="middle">0</text>
+<text class="ts" x="446" y="58" text-anchor="middle">b3</text>
+<rect class="b1" x="418" y="70" width="56" height="34" rx="6"/>
+<text class="tm" x="446" y="88" text-anchor="middle" dominant-baseline="middle">0</text>
+<text class="ts" x="508" y="58" text-anchor="middle">b2</text>
+<rect class="b1" x="480" y="70" width="56" height="34" rx="6"/>
+<text class="tm" x="508" y="88" text-anchor="middle" dominant-baseline="middle">1</text>
+<text class="ts" x="570" y="58" text-anchor="middle">b1</text>
+<rect class="b1" x="542" y="70" width="56" height="34" rx="6"/>
+<text class="tm" x="570" y="88" text-anchor="middle" dominant-baseline="middle">0</text>
+<text class="ts" x="632" y="58" text-anchor="middle">b0</text>
+<rect class="b1" x="604" y="70" width="56" height="34" rx="6"/>
+<text class="tm" x="632" y="88" text-anchor="middle" dominant-baseline="middle">1</text>
+<rect class="b2" x="60" y="134" width="320" height="58" rx="9"/>
+<text class="tb" x="84" y="158" dominant-baseline="middle">置位</text>
+<text class="tm" x="134" y="158" dominant-baseline="middle">x |= (1&lt;&lt;3)</text>
+<text class="ts" x="220" y="180" text-anchor="middle" dominant-baseline="middle">b3 变 1，其余七位不动</text>
+<rect class="b4" x="400" y="134" width="320" height="58" rx="9"/>
+<text class="tb" x="424" y="158" dominant-baseline="middle">清位</text>
+<text class="tm" x="474" y="158" dominant-baseline="middle">x &amp;= ~(1&lt;&lt;5)</text>
+<text class="ts" x="560" y="180" text-anchor="middle" dominant-baseline="middle">b5 变 0，其余七位不动</text>
+<rect class="b3" x="60" y="204" width="320" height="58" rx="9"/>
+<text class="tb" x="84" y="228" dominant-baseline="middle">翻转</text>
+<text class="tm" x="134" y="228" dominant-baseline="middle">x ^= (1&lt;&lt;0)</text>
+<text class="ts" x="220" y="250" text-anchor="middle" dominant-baseline="middle">b0 取反，其余七位不动</text>
+<rect class="b5" x="400" y="204" width="320" height="58" rx="9"/>
+<text class="tb" x="424" y="228" dominant-baseline="middle">判位</text>
+<text class="tm" x="474" y="228" dominant-baseline="middle">if (x &amp; (1&lt;&lt;7))</text>
+<text class="ts" x="560" y="250" text-anchor="middle" dominant-baseline="middle">只读不改，b7 为 1 则成立</text>
+<rect class="bg" x="40" y="276" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="294" text-anchor="middle" dominant-baseline="middle">错误写法 x = 0x08 会把另外七位一起清掉，而这七位可能正控制着别的外设</text>
+<text class="ts" x="380" y="312" text-anchor="middle" dominant-baseline="middle">改寄存器永远是「读—改—写」：用 |= &amp;= ^= ，而不是 =</text>
+</svg>
+<figcaption>图 2：四种位操作与它们各自影响的位。记住它们，驱动代码就写掉一大半</figcaption>
+</figure>
+
+四个动作里，最容易出事的是**用 `=` 代替 `|=`**：
+
+```c
+P1 = 0x08;        // 错：b3 置 1 的同时，另外七位全被清成 0
+P1 |= 0x08;       // 对：只动 b3
+```
+
+在只接了一个 LED 的练习板上，这两行看起来效果一样，所以坑会一直埋着。等到同一个端口上还挂着继电器或片选信号时，一句 `P1 = 0x08` 就会把它们一起关掉，而现象往往是「改了 LED 的代码，结果屏幕黑了」。
+
+> [!WARNING] 读—改—写不是原子的
+> `P1 |= 0x08` 展开后是「读 P1 → 或上 0x08 → 写回 P1」三步。如果中断在中间修改了 P1 的其他位，写回时会把中断的修改覆盖掉。多处代码共用一个端口时，要么关中断保护，要么用芯片提供的位寻址（51 的 `P1_3 = 1`）。
+
 ## 三、volatile 什么时候必须加
 
 - 被硬件改变的状态寄存器（如串口接收标志）；
 - 在中断里修改、主循环里读取的变量；
 - 内存映射外设寄存器。
 
-不加 `volatile` 时，编译器可能把「重复读同一个地址」优化成一次读，程序表现为你永远看不到标志变化。
+不加 `volatile` 时，编译器可能把「重复读同一个地址」优化成一次读。看这段等标志的代码：
+
+```c
+uint8_t flag;                 // 漏了 volatile
+void main(void) {
+    while (flag == 0) { }     // 等中断把 flag 置 1
+    do_work();
+}
+```
+
+编译器看到循环体里没人改 `flag`，就把它读一次装进寄存器，循环里只比较寄存器——于是中断改了内存里的 `flag` 也没用，**程序永远卡在这个 while**。
+
+这个坑有两个讨厌之处：一是 `-O0` 下常常「正常」，开了优化才出问题，于是容易误判成「编译器 bug」；二是加上 `volatile` 后现象立刻消失，但如果不理解原因，下次换个地方还会再犯。
+
+反过来也别滥用。`volatile` 会禁止编译器把变量放进寄存器，循环里每次都要访存。一个只在主循环里用的计数器加上 `volatile`，白白慢几倍。判断标准只有一条：**这个变量会不会在「当前这段代码」之外被改变**——会，就加；不会，就别加。
 
 ## 四、内存布局初识
 
@@ -75,6 +152,13 @@ P1 &= ~0x04;      // 清位第 2 位
 - **堆**：`malloc` 的区域。小内存 MCU 上尽量少用，碎片化后很难回收。
 
 STM32 的启动文件里定义了栈和堆大小，栈溢出通常表现为随机的硬故障或复位，见 [内存、栈与堆优化](#/advanced/memory)。
+
+**栈到底要多大？** 粗略估法：把调用最深的那条路径上每个函数的局部变量加起来，再加上中断现场（Cortex-M 自动压 8 个字 = 32 字节，加上 ISR 自己的局部变量），最后乘 1.5 留余量。举个数：主路径占 400 字节，最深的 ISR 占 200 字节，允许一层嵌套，那就是 (400 + 200×2) × 1.5 = 1200 字节，栈配 1.5 KB 比较稳妥。
+
+**栈溢出长什么样？** 它不会报错，而是悄悄把栈底下方的全局变量改掉。典型现象是：某个和当前代码毫无关系的全局变量莫名其妙变了值，或者函数返回后跑飞（返回地址被覆盖）。一旦出现「只有在调用某个深层函数之后才出问题」，就该怀疑栈。
+
+> [!TIP] 用填充法量实际栈深度
+> 启动时把整个栈区填成固定值（比如 `0xAA`），跑一段时间后看还有多少没被覆盖，> 就知道实际用掉了多少。这比估算准得多，很多 RTOS 自带这个功能。
 
 ## 例子：用位操作改寄存器
 
