@@ -22,6 +22,59 @@ DMA 的配置思路：
 - 模式：循环模式（持续接收）或普通模式（一次接收）。
 
 <figure class="fig">
+<svg viewBox="0 0 760 306" class="dg" role="img" aria-label="图 2：轮询、中断与 DMA 三种收数据方式的 CPU 占用对比">
+<text class="th" x="380" y="30" text-anchor="middle">收同样 100 字节，CPU 分别被占了多久</text>
+<text class="ts" x="40" y="80" dominant-baseline="middle">轮询</text>
+<rect class="b4" x="150" y="62" width="500" height="34" rx="7"/>
+<text class="ts" x="400" y="79" text-anchor="middle" dominant-baseline="middle">CPU 全程死等，别的什么都做不了</text>
+<text class="ts" x="40" y="150" dominant-baseline="middle">中断</text>
+<rect class="b3" x="150" y="132" width="16" height="34" rx="4"/>
+<rect class="b3" x="203" y="132" width="16" height="34" rx="4"/>
+<rect class="b3" x="256" y="132" width="16" height="34" rx="4"/>
+<rect class="b3" x="309" y="132" width="16" height="34" rx="4"/>
+<rect class="b3" x="362" y="132" width="16" height="34" rx="4"/>
+<rect class="b3" x="415" y="132" width="16" height="34" rx="4"/>
+<rect class="b3" x="468" y="132" width="16" height="34" rx="4"/>
+<rect class="b3" x="521" y="132" width="16" height="34" rx="4"/>
+<rect class="b3" x="574" y="132" width="16" height="34" rx="4"/>
+<rect class="b3" x="627" y="132" width="16" height="34" rx="4"/>
+<text class="ts" x="651" y="150" dominant-baseline="middle">每字节打断一次</text>
+<text class="ts" x="40" y="220" dominant-baseline="middle">DMA</text>
+<rect class="b2" x="150" y="202" width="34" height="34" rx="6"/>
+<rect class="b2" x="616" y="202" width="34" height="34" rx="6"/>
+<text class="ts" x="400" y="219" text-anchor="middle" dominant-baseline="middle">搬运期间 CPU 完全空闲</text>
+<text class="ts" x="192" y="192" text-anchor="middle">启动</text>
+<text class="ts" x="633" y="192" text-anchor="middle">完成中断</text>
+<rect class="bg" x="40" y="250" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="268" text-anchor="middle" dominant-baseline="middle">115200 bps 收 100 字节要 8.7 ms：轮询占满，中断进 100 次，DMA 只进 2 次</text>
+<text class="ts" x="380" y="286" text-anchor="middle" dominant-baseline="middle">DMA 省的不是传输时间，是 CPU——数据照样走 8.7 ms，但这期间可以干别的</text>
+</svg>
+<figcaption>图 2：三条横轴长度一样，差别全在实心块的总面积——那才是 CPU 真正付出的代价</figcaption>
+</figure>
+
+三种方式的差别用一组数字最清楚。115200 bps 下收 100 字节：
+
+```text
+传输本身耗时 = 100 × 10 位 / 115200 ≈ 8.7 ms（三种方式都一样）
+轮询：CPU 被占满 8.7 ms
+中断：进 100 次 ISR，每次按 2 µs 算，占 0.2 ms
+DMA ：进 2 次中断（启动 + 完成），占几微秒
+```
+
+**DMA 省的不是传输时间，是 CPU 时间。** 数据照样要在线上走 8.7 ms，但这 8.7 ms 里 CPU 可以去刷屏、跑控制算法，而不是守着一个寄存器。
+
+什么时候值得上 DMA，有个粗略的界：
+
+| 场景 | 建议 |
+| --- | --- |
+| 几十字节、低波特率、偶尔发一次 | 中断就够，DMA 配置成本不划算 |
+| 连续数据流、波特率 ≥ 115200 | 用 DMA |
+| 高波特率 + CPU 还要干别的 | 必须用 DMA，否则中断会把主循环挤死 |
+
+> [!WARNING] 波特率越高，中断方式越危险
+> 921600 bps 下每 10.8 µs 就来一个字节。如果 ISR 本身要 3 µs，> 光串口中断就吃掉近 30% 的 CPU；再叠加一个优先级更高的中断，就会开始丢字节。> 这类问题在低波特率测试时完全看不出来。
+
+<figure class="fig">
 <svg viewBox="0 0 760 210" class="dg" role="img" aria-label="图 1：DMA 负责搬字节，IDLE 负责报“一帧结束”，CPU 只做解析">
 <text class="ts" x="380" y="24" text-anchor="middle">高波特率下逐字节中断会压垮 CPU</text>
 <rect class="b1" x="25" y="68" width="140" height="46" rx="9"/>

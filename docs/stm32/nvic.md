@@ -83,6 +83,47 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
 | 高优先级没打断 | 抢占优先级设置相同 |
 | 随机复位 | 栈溢出、中断里调用不可重入函数 |
 
+<figure class="fig">
+<svg viewBox="0 0 760 280" class="dg" role="img" aria-label="图 2：抢占优先级能打断，子优先级只决定排队顺序">
+<text class="th" x="380" y="30" text-anchor="middle">抢占优先级能打断，子优先级只管排队</text>
+<text class="ts" x="40" y="86" dominant-baseline="middle">抢占不同</text>
+<rect class="bg" x="140" y="70" width="120" height="32" rx="7"/>
+<text class="ts" x="200" y="86" text-anchor="middle" dominant-baseline="middle">主循环</text>
+<rect class="b1" x="260" y="70" width="100" height="32" rx="7"/>
+<text class="ts" x="310" y="86" text-anchor="middle" dominant-baseline="middle">A 执行</text>
+<rect class="b4" x="360" y="70" width="120" height="32" rx="7"/>
+<text class="ts" x="420" y="86" text-anchor="middle" dominant-baseline="middle">B 抢占</text>
+<rect class="b1" x="480" y="70" width="100" height="32" rx="7"/>
+<text class="ts" x="530" y="86" text-anchor="middle" dominant-baseline="middle">A 继续</text>
+<rect class="bg" x="580" y="70" width="120" height="32" rx="7"/>
+<text class="ts" x="640" y="86" text-anchor="middle" dominant-baseline="middle">主循环</text>
+<line class="ld" x1="360" y1="56" x2="360" y2="110"/>
+<text class="ta" x="360" y="48" text-anchor="middle">B 到达，立刻打断</text>
+<text class="ts" x="40" y="176" dominant-baseline="middle">抢占相同</text>
+<rect class="bg" x="140" y="160" width="120" height="32" rx="7"/>
+<text class="ts" x="200" y="176" text-anchor="middle" dominant-baseline="middle">主循环</text>
+<rect class="b1" x="260" y="160" width="160" height="32" rx="7"/>
+<text class="ts" x="340" y="176" text-anchor="middle" dominant-baseline="middle">A 执行完</text>
+<rect class="b2" x="420" y="160" width="160" height="32" rx="7"/>
+<text class="ts" x="500" y="176" text-anchor="middle" dominant-baseline="middle">B 再执行</text>
+<rect class="bg" x="580" y="160" width="120" height="32" rx="7"/>
+<text class="ts" x="640" y="176" text-anchor="middle" dominant-baseline="middle">主循环</text>
+<line class="ld" x1="330" y1="146" x2="330" y2="200"/>
+<text class="ta" x="330" y="138" text-anchor="middle">B 到达，但要等</text>
+<rect class="bg" x="40" y="214" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="232" text-anchor="middle" dominant-baseline="middle">抢占优先级决定「能不能打断」，子优先级只决定「同时挂起时谁先跑」</text>
+<text class="ts" x="380" y="250" text-anchor="middle" dominant-baseline="middle">分组决定这两个字段各占几位，整个工程必须统一，中途改组等于把优先级全打乱</text>
+</svg>
+<figcaption>图 2：同样是「B 的优先级高」，两种配置下行为完全不同——区别只在抢占位</figcaption>
+</figure>
+
+上面表格里「高优先级没打断」这一条，根源就在这张图：**只有抢占优先级不同才能打断**。两个中断抢占优先级相同、只是子优先级不同时，先来的那个会一直执行到结束，后来的只能排队——哪怕它子优先级更高。
+
+子优先级只在一种场合起作用：**两个中断同时挂起**，这时比子优先级决定谁先跑。它永远不会造成抢占。
+
+> [!WARNING] 分组必须全工程统一
+> `HAL_NVIC_SetPriorityGrouping()` 决定 4 个优先级位里有几位算抢占、几位算子优先级。> 如果某个库在初始化时又调了一次、改成了别的分组，之前配好的所有优先级含义都会变——> 现象是「明明设了高优先级却不抢占」，而代码看起来一点问题都没有。> 在 `main()` 里设一次，之后任何地方都不要再碰。
+
 ## 例子：两个中断的优先级怎么排
 
 假设按键 EXT0 与定时器 TIM2 都使用中断：

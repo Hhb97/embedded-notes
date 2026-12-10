@@ -23,6 +23,54 @@ summary: STM32 定时器：预分频与自动重装载决定频率，PWM 比较�
 > 若 APB 预分频不为 1，定时器时钟是 APB 时钟的 2 倍。算出来差一倍时先查这里。
 
 <figure class="fig">
+<svg viewBox="0 0 760 360" class="dg" role="img" aria-label="图 2：计数器锯齿与 ARR、CCR 共同决定的 PWM 波形">
+<text class="th" x="380" y="30" text-anchor="middle">ARR 定周期，CCR 定占空比</text>
+<text class="ts" x="40" y="145" dominant-baseline="middle">计数器</text>
+<line class="ld" x1="130" y1="90" x2="620" y2="90"/>
+<text class="ta" x="628" y="90" dominant-baseline="middle">ARR = 999</text>
+<line class="ld" x1="130" y1="145" x2="620" y2="145"/>
+<text class="ta" x="628" y="145" dominant-baseline="middle">CCR = 500</text>
+<line class="l" x1="140" y1="200" x2="300" y2="90"/>
+<line class="ld" x1="300" y1="90" x2="300" y2="200"/>
+<line class="l" x1="300" y1="200" x2="460" y2="90"/>
+<line class="ld" x1="460" y1="90" x2="460" y2="200"/>
+<line class="l" x1="460" y1="200" x2="620" y2="90"/>
+<circle class="bf" cx="220" cy="145" r="4"/>
+<circle class="bf" cx="380" cy="145" r="4"/>
+<circle class="bf" cx="540" cy="145" r="4"/>
+<line class="la" x1="140" y1="212" x2="300" y2="212"/>
+<text class="ts" x="220" y="228" text-anchor="middle">一个周期 = (ARR+1) 个计数</text>
+<text class="ts" x="40" y="260" dominant-baseline="middle">PWM 输出</text>
+<line class="l" x1="140" y1="240" x2="220" y2="240"/>
+<line class="l" x1="220" y1="240" x2="220" y2="280"/>
+<line class="l" x1="220" y1="280" x2="300" y2="280"/>
+<line class="l" x1="300" y1="280" x2="300" y2="240"/>
+<line class="l" x1="300" y1="240" x2="380" y2="240"/>
+<line class="l" x1="380" y1="240" x2="380" y2="280"/>
+<line class="l" x1="380" y1="280" x2="460" y2="280"/>
+<line class="l" x1="460" y1="280" x2="460" y2="240"/>
+<line class="l" x1="460" y1="240" x2="540" y2="240"/>
+<line class="l" x1="540" y1="240" x2="540" y2="280"/>
+<line class="l" x1="540" y1="280" x2="620" y2="280"/>
+<text class="ts" x="628" y="260" dominant-baseline="middle">50% 占空比</text>
+<rect class="bg" x="40" y="294" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="312" text-anchor="middle" dominant-baseline="middle">计数器从 0 数到 ARR 再归零，CCR 就是输出翻转的那个刻度</text>
+<text class="ts" x="380" y="330" text-anchor="middle" dominant-baseline="middle">改 CCR 只动占空比，改 ARR 会同时改掉频率和占空比——调亮度时别动 ARR</text>
+</svg>
+<figcaption>图 2：三个实心点是输出翻转的时刻。把 CCR 想成「锯齿上的一条横线」就不会记混</figcaption>
+</figure>
+
+把 CCR 想成「画在锯齿上的一条横线」，三个寄存器的分工就清楚了：
+
+- **PSC** 决定锯齿爬升的快慢（计数时钟 = 定时器时钟 / (PSC+1)）；
+- **ARR** 决定锯齿的高度，也就是一个周期有多少个计数；
+- **CCR** 是那条横线的高度，计数器穿过它的时候输出翻转。
+
+由此可得两条实用结论。**调占空比只改 CCR**——改 ARR 会同时改掉频率，调 LED 亮度时动 ARR 会让 PWM 频率跟着变，低到一定程度就看得见闪。**分辨率由 ARR 决定**：ARR=999 时有 1000 级，ARR=99 时只有 100 级，所以想要细腻的调光，宁可 PSC 小一点、ARR 大一点。
+
+两个约束一起看：`PWM 频率 = 定时器时钟 / ((PSC+1) × (ARR+1))`。频率定死之后，PSC 和 ARR 是此消彼长的——**在频率允许的范围内，把 ARR 取到最大，分辨率就最高**。72 MHz 下做 1 kHz PWM，PSC=0、ARR=71999 能给到 72000 级，远好于 PSC=71、ARR=999 的 1000 级。
+
+<figure class="fig">
 <svg viewBox="0 0 760 210" class="dg" role="img" aria-label="图 1：从定时器时钟到 PWM 波形，四个数字决定输出">
 <text class="ts" x="380" y="24" text-anchor="middle">PWM 频率看 PSC 与 ARR，占空比看 CCR</text>
 <rect class="b1" x="30" y="68" width="150" height="48" rx="9"/>
@@ -67,6 +115,26 @@ HAL_TIM_PWM_Start(&htim, TIM_CHANNEL_1);
 
 > [!TIP] 用 DMA 搬捕获值
 > 高频脉冲下中断可能来不及，用 DMA 把多次捕获值批量搬走更稳。
+
+「溢出要加一圈」说起来容易，写起来最容易错。正确做法是**同时开更新中断**，用一个变量记溢出次数：
+
+```c
+volatile uint32_t ovf;            // 更新中断里 ovf++
+uint32_t total = ovf * (ARR + 1) + cur_ccr;
+uint32_t period = total - last_total;
+```
+
+关键是**读 CCR 和读溢出计数之间不能被打断**，否则可能凑出「旧的溢出数 + 新的 CCR」，算出来的周期会突然冒出一个离谱的值。现象很典型：测转速时偶尔跳一个几倍大的数。
+
+量程也要先算一遍。定时器时钟 72 MHz、PSC=71 时计数时钟 1 MHz，16 位计数器一圈 65.5 ms：
+
+```text
+不处理溢出时最长只能测 65.5 ms  →  最低约 15 Hz
+分辨率 1 µs，测 1 kHz（1000 µs）精度 0.1%，够用
+测 100 kHz（10 µs）只有 10 个计数，精度 10%，太粗
+```
+
+所以**高频信号要减小 PSC 提高计数时钟，低频信号要处理溢出**，两头实在兼顾不了就换一个 32 位的定时器（TIM2 / TIM5）。
 
 ## 四、定时中断 vs 软件延时
 

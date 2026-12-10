@@ -68,6 +68,55 @@ summary: STM32 时钟树入门：HSI/HSE/PLL 与 AHB、APB 分频的关系，为
 
 定时器时钟还有一个细节：当对应 APB 预分频不为 1 时，定时器时钟会被倍频到 2 倍 APB 频率。计算 PWM 频率时要把这一点算进去，见 [定时器：PWM 与输入捕获](#/stm32/timer)。
 
+<figure class="fig">
+<svg viewBox="0 0 760 340" class="dg" role="img" aria-label="图 2：F1 系列从 HSE 到各总线与定时器的时钟树">
+<text class="th" x="380" y="30" text-anchor="middle">时钟树：8 MHz 进来，72 MHz 出去</text>
+<rect class="b1" x="30" y="60" width="120" height="44" rx="9"/>
+<text class="ts" x="90" y="82" text-anchor="middle" dominant-baseline="middle">HSE 8 MHz</text>
+<line class="la" x1="150" y1="82" x2="172" y2="82" marker-end="url(#arr-a)"/>
+<rect class="b2" x="176" y="60" width="106" height="44" rx="9"/>
+<text class="ts" x="229" y="82" text-anchor="middle" dominant-baseline="middle">PLL ×9</text>
+<line class="la" x1="282" y1="82" x2="304" y2="82" marker-end="url(#arr-a)"/>
+<rect class="b3" x="308" y="60" width="146" height="44" rx="9"/>
+<text class="ts" x="381" y="82" text-anchor="middle" dominant-baseline="middle">SYSCLK 72 MHz</text>
+<line class="la" x1="454" y1="82" x2="476" y2="82" marker-end="url(#arr-a)"/>
+<rect class="b1" x="480" y="60" width="110" height="44" rx="9"/>
+<text class="ts" x="535" y="82" text-anchor="middle" dominant-baseline="middle">AHB /1</text>
+<line class="la" x1="590" y1="82" x2="612" y2="82" marker-end="url(#arr-a)"/>
+<rect class="b2" x="616" y="60" width="120" height="44" rx="9"/>
+<text class="ts" x="676" y="82" text-anchor="middle" dominant-baseline="middle">HCLK 72 MHz</text>
+<line class="l" x1="676" y1="104" x2="676" y2="130"/>
+<line class="l" x1="250" y1="130" x2="676" y2="130"/>
+<line class="la" x1="250" y1="130" x2="250" y2="154" marker-end="url(#arr-a)"/>
+<line class="la" x1="560" y1="130" x2="560" y2="154" marker-end="url(#arr-a)"/>
+<rect class="b4" x="170" y="156" width="160" height="44" rx="9"/>
+<text class="ts" x="250" y="178" text-anchor="middle" dominant-baseline="middle">APB1 /2 → 36 MHz</text>
+<rect class="b2" x="480" y="156" width="160" height="44" rx="9"/>
+<text class="ts" x="560" y="178" text-anchor="middle" dominant-baseline="middle">APB2 /1 → 72 MHz</text>
+<line class="la" x1="250" y1="200" x2="250" y2="224" marker-end="url(#arr-a)"/>
+<line class="la" x1="560" y1="200" x2="560" y2="224" marker-end="url(#arr-a)"/>
+<rect class="b3" x="160" y="226" width="180" height="46" rx="9"/>
+<text class="ts" x="250" y="241" text-anchor="middle" dominant-baseline="middle">TIM2~7 时钟 ×2</text>
+<text class="ta" x="250" y="259" text-anchor="middle" dominant-baseline="middle">= 72 MHz</text>
+<rect class="b2" x="470" y="226" width="180" height="46" rx="9"/>
+<text class="ts" x="560" y="241" text-anchor="middle" dominant-baseline="middle">TIM1/8 时钟 ×1</text>
+<text class="ta" x="560" y="259" text-anchor="middle" dominant-baseline="middle">= 72 MHz</text>
+<rect class="bg" x="40" y="286" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="304" text-anchor="middle" dominant-baseline="middle">APB 预分频不为 1 时，挂在它下面的定时器时钟会被自动倍频到 2 倍</text>
+<text class="ts" x="380" y="322" text-anchor="middle" dominant-baseline="middle">所以 APB1 只有 36 MHz，TIM2~7 却是 72 MHz——PWM 频率算差一倍多半漏了这条</text>
+</svg>
+<figcaption>图 2：F1 的典型时钟树。注意最下面那层的 ×2，它是 PWM 频率算错的头号原因</figcaption>
+</figure>
+
+这条倍频规则不是为了为难人，而是为了**让所有定时器都能跑满 72 MHz**。APB1 被限制在 36 MHz（总线上挂的外设扛不住更高），但挂在它上面的 TIM2~7 如果也只有 36 MHz，PWM 分辨率就白白少一半。于是硬件在定时器那一路单独加了个 ×2。
+
+记住一句话就够：**APB 分频系数只要不是 1，定时器时钟就是 APB 的两倍。**分频是 1 时则不倍频（APB2 正是这种情况，所以 TIM1 也是 72 MHz，和 TIM2~7 一样）。
+
+实际踩坑的样子是这样的：按 36 MHz 算出 PSC，烧进去发现 PWM 频率正好是期望值的两倍，或者串口波特率差一倍。**凡是「差整整一倍」，先查这里，不要怀疑计算公式。**
+
+> [!TIP] 不确定就让芯片自己告诉你
+> 调用 `HAL_RCC_GetPCLK1Freq()` 和 `HAL_RCC_GetSysClockFreq()` 打印出来，> 比翻手册快，也比凭记忆可靠。定时器那一路可以直接用 `HAL_RCC_GetPCLK1Freq() * 2` 验证。
+
 ## 四、用 HAL 配置时钟
 
 CubeMX 生成的 `SystemClock_Config()` 做了四件事：使能 HSE、配置 PLL、切换 SYSCLK、设置各总线分频。

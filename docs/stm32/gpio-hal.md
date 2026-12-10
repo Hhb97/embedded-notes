@@ -25,6 +25,48 @@ summary: STM32 GPIO 的八种模式与 HAL 库封装：推挽、开漏、上拉�
 > 普通模式由 CPU 写寄存器控制电平；复用模式由外设自动控制引脚。
 
 <figure class="fig">
+<svg viewBox="0 0 760 320" class="dg" role="img" aria-label="图 2：八种 GPIO 模式按输入输出分成两组">
+<text class="th" x="380" y="30" text-anchor="middle">八种模式，其实是两组各四种</text>
+<rect class="bg" x="36" y="50" width="340" height="200" rx="10"/>
+<text class="tb" x="206" y="74" text-anchor="middle" dominant-baseline="middle">输入（四种）</text>
+<rect class="b1" x="52" y="88" width="308" height="34" rx="7"/>
+<text class="ts" x="206" y="105" text-anchor="middle" dominant-baseline="middle">浮空输入 · 外部已有确定电平才能用</text>
+<rect class="b2" x="52" y="128" width="308" height="34" rx="7"/>
+<text class="ts" x="206" y="145" text-anchor="middle" dominant-baseline="middle">上拉输入 · 按键接地式，最常用</text>
+<rect class="b1" x="52" y="168" width="308" height="34" rx="7"/>
+<text class="ts" x="206" y="185" text-anchor="middle" dominant-baseline="middle">下拉输入 · 按键接 VCC 式</text>
+<rect class="b3" x="52" y="208" width="308" height="34" rx="7"/>
+<text class="ts" x="206" y="225" text-anchor="middle" dominant-baseline="middle">模拟输入 · ADC 专用，关掉数字输入</text>
+<rect class="bg" x="384" y="50" width="340" height="200" rx="10"/>
+<text class="tb" x="554" y="74" text-anchor="middle" dominant-baseline="middle">输出（四种）</text>
+<rect class="b2" x="400" y="88" width="308" height="34" rx="7"/>
+<text class="ts" x="554" y="105" text-anchor="middle" dominant-baseline="middle">推挽输出 · 能拉能灌，驱动 LED</text>
+<rect class="b4" x="400" y="128" width="308" height="34" rx="7"/>
+<text class="ts" x="554" y="145" text-anchor="middle" dominant-baseline="middle">开漏输出 · 只能灌，必须外部上拉</text>
+<rect class="b5" x="400" y="168" width="308" height="34" rx="7"/>
+<text class="ts" x="554" y="185" text-anchor="middle" dominant-baseline="middle">复用推挽 · 交给外设，如 UART TX</text>
+<rect class="b5" x="400" y="208" width="308" height="34" rx="7"/>
+<text class="ts" x="554" y="225" text-anchor="middle" dominant-baseline="middle">复用开漏 · 交给外设，如 I2C</text>
+<rect class="bg" x="40" y="262" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="280" text-anchor="middle" dominant-baseline="middle">两个问题就能定下来：方向是进还是出，控制权在 CPU 还是在外设</text>
+<text class="ts" x="380" y="298" text-anchor="middle" dominant-baseline="middle">只要引脚接了片上外设（UART、I2C、SPI、PWM），就必须选「复用」那两种</text>
+</svg>
+<figcaption>图 2：八种模式不用死记。先问方向，再问归谁管，剩下的只是推挽还是开漏</figcaption>
+</figure>
+
+八种听起来多，其实问两个问题就定下来了：
+
+1. **方向是进还是出？** 进就在左边四种里挑，出就在右边四种里挑。
+2. **控制权归谁？** 归 CPU（你自己写 `HAL_GPIO_WritePin`）就用普通模式，归片上外设（UART、SPI、I2C、TIM）就必须用**复用**。
+
+剩下的只是推挽还是开漏。**推挽能主动拉高也能拉低；开漏只能拉低，高电平靠外部上拉。**所以 I2C 这种「谁都能把线拉低」的总线只能用开漏，而普通输出用推挽。
+
+最常见的配错有两个：
+
+- **把 UART 的 TX 配成普通推挽输出**。引脚是能动，但归 CPU 管，UART 外设根本驱动不了它，现象是「串口一个字节都发不出来，示波器上 TX 一直是高」。
+- **ADC 引脚没配成模拟输入**。数字输入缓冲没关掉，一方面会漏电影响采样精度，另一方面引脚电压在阈值附近时缓冲器反复翻转，徒增功耗。
+
+<figure class="fig">
 <svg viewBox="0 0 760 210" class="dg" role="img" aria-label="图 1：HAL 配置最终仍落到寄存器，理解这一层才能排查冲突">
 <text class="ts" x="380" y="24" text-anchor="middle">HAL 是封装，不是魔法</text>
 <rect class="b1" x="30" y="62" width="150" height="48" rx="9"/>
