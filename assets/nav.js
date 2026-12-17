@@ -37,7 +37,8 @@ window.NAV = [
           { title: '串口通信', path: 'c51/uart' },
           { title: '数码管、矩阵键盘与总线', path: 'c51/display-bus' },
           { title: 'DS18B20 与单总线时序', path: 'c51/onewire' },
-          { title: '软件模拟 I2C 与 AT24C02', path: 'c51/i2c-eeprom' }
+          { title: '软件模拟 I2C 与 AT24C02', path: 'c51/i2c-eeprom' },
+          { title: '红外遥控与 NEC 协议解码', path: 'c51/ir-nec' }
         ]
       }
     ]
@@ -56,6 +57,7 @@ window.NAV = [
       },
       {
         title: '核心机制', children: [
+          { title: 'Cortex-M 内核：寄存器、特权级与异常入栈', path: 'stm32/cortex-m' },
           { title: 'NVIC 与外部中断', path: 'stm32/nvic' },
           { title: '定时器：PWM 与输入捕获', path: 'stm32/timer' },
           { title: 'USART 与 DMA', path: 'stm32/usart-dma' }
@@ -69,19 +71,22 @@ window.NAV = [
       {
         title: '模拟量与传感器', children: [
           { title: 'ADC 与 DMA 采样', path: 'periph/adc-dma' },
+          { title: '传感器数据处理：滤波、标定与定点运算', path: 'periph/sensor-filter' },
           { title: '传感器接口与保护电路', path: 'circuit/sensor-interface' }
         ]
       },
       {
         title: '总线与存储', children: [
           { title: 'I2C 与 SPI 总线', path: 'periph/i2c-spi' },
-          { title: 'Flash、EEPROM 与数据存储', path: 'periph/storage' }
+          { title: 'Flash、EEPROM 与数据存储', path: 'periph/storage' },
+          { title: 'SPI NOR Flash 驱动：命令、擦写与磨损均衡', path: 'periph/spi-flash' }
         ]
       },
       {
         title: '通信协议', children: [
           { title: '串口帧协议设计与 Modbus RTU', path: 'periph/modbus' },
           { title: 'RS485 与 CAN 总线', path: 'periph/rs485-can' },
+          { title: 'USB 设备入门：枚举、描述符与 CDC / HID', path: 'periph/usb' },
           { title: '无线通信选型：蓝牙、Wi-Fi、LoRa 与 ESP32', path: 'periph/wireless' }
         ]
       },
@@ -94,6 +99,7 @@ window.NAV = [
       {
         title: '驱动与低功耗', children: [
           { title: '继电器与电机驱动电路', path: 'circuit/driver' },
+          { title: '步进电机：驱动、细分与加减速', path: 'periph/stepper' },
           { title: 'RTC、看门狗与低功耗', path: 'periph/rtc-lp' }
         ]
       }
@@ -114,6 +120,7 @@ window.NAV = [
         title: '工程化', children: [
           { title: '构建：CMake、Makefile 与 Git', path: 'tools/build' },
           { title: '烧录与 Bootloader', path: 'tools/bootloader' },
+          { title: 'OTA 升级：双分区、校验与回滚', path: 'tools/ota' },
           { title: '嵌入式单元测试与硬件在环', path: 'tools/test' }
         ]
       }
@@ -125,7 +132,9 @@ window.NAV = [
       {
         title: '系统结构', children: [
           { title: '裸机架构与状态机', path: 'rtos/baremetal' },
+          { title: '中断服务程序设计：共享数据、临界区与竞态', path: 'rtos/isr-design' },
           { title: 'FreeRTOS：任务、同步与优先级反转', path: 'rtos/freertos' },
+          { title: 'FreeRTOS 通信深入：队列、信号量、互斥量与任务通知', path: 'rtos/rtos-ipc' },
           { title: '环形缓冲区与生产者-消费者', path: 'rtos/ringbuffer' }
         ]
       }
@@ -151,6 +160,7 @@ window.NAV = [
       {
         title: '底层深入', children: [
           { title: '内存、栈与堆优化', path: 'advanced/memory' },
+          { title: '嵌入式 C 的陷阱：整数提升、对齐、字节序与未定义行为', path: 'advanced/c-ub' },
           { title: '实时性、EMC 与可靠性', path: 'advanced/reliability' },
           { title: '低功耗设计：从电流预算到睡眠策略', path: 'advanced/low-power' },
           { title: 'PCB 设计入门要点：布局、回流与地', path: 'advanced/pcb' },

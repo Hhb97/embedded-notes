@@ -273,6 +273,10 @@ Flash 用量 = text + data = 23816 + 1148 = 24964 B   → 24964 / 65536 ≈ 38.1
 
 三种检查办法：启动后把空闲区填魔术字 `0xA5A5A5A5`，运行后从下往上找第一个被改的字得到**栈水位**；用 `-fstack-usage` 看每个函数栈帧；在有 MPU 的芯片上给栈底设保护窗口，越界即触发 MemManage（见 [HardFault 排查](#/tools/hardfault)）。
 
+## 延伸阅读
+
+- [Cortex-M 内核：寄存器、特权级与异常入栈](#/stm32/cortex-m)：异常入栈的 8 个字、EXC_RETURN 与 PendSV
+
 ## 常见坑
 
 1. 修改链接脚本 `FLASH ORIGIN` 却忘了同步 `VECT_TAB_OFFSET`，App 从 Bootloader 跳转后第一次中断就 HardFault。

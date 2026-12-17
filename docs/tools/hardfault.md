@@ -260,6 +260,10 @@ rx_task at ../Core/Src/app.c:142
 > [!TIP] 先开 UsageFault 与除零陷阱
 > 开发阶段打开 DIV_0_TRP 与各类 FAULTENA，让错误在离现场最近的地方暴露，比事后追一个升级的 HardFault 容易得多。
 
+## 延伸阅读
+
+- [Cortex-M 内核：寄存器、特权级与异常入栈](#/stm32/cortex-m)：异常入栈的 8 个字、EXC_RETURN 与 PendSV
+
 ## 常见坑
 
 1. 在 HardFault 里直接 `printf`：此时栈或串口可能就是坏的，只能先存寄存器值，再用断点读。

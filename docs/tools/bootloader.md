@@ -145,6 +145,10 @@ if (((*(volatile uint32_t *)app_addr) & 0x2FFE0000) == 0x20000000) {
 
 最后要确保 Bootloader 自身不可被覆盖：通过选项字节写保护，把它所在的 Flash 扇区锁住。
 
+## 延伸阅读
+
+- [OTA 升级：双分区、校验与回滚](#/tools/ota)：在 Bootloader 基础上做到断电不变砖
+
 ## 常见坑
 
 1. 跳转前没关中断

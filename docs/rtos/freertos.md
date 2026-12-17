@@ -171,6 +171,11 @@ FreeRTOS 的互斥量支持优先级继承，但不能检测死锁。工程上�
 
 `vTaskSuspendAll()` 会关闭调度但不关中断，适合短时间保护共享数据；比 `taskENTER_CRITICAL()` 影响小，但不能在里面对抗中断。
 
+## 延伸阅读
+
+- [FreeRTOS 通信深入：队列、信号量、互斥量与任务通知](#/rtos/rtos-ipc)：ISR 到任务的通道怎么选、优先级继承
+- [中断服务程序设计：共享数据、临界区与竞态](#/rtos/isr-design)：volatile 不够用的原因、临界区与无锁方案
+
 ## 常见坑
 
 1. 在 ISR 里调用非 FromISR API
